@@ -1,7 +1,7 @@
 // Filter panel: accessibility, city and per-mode line filters, their state,
 // and how they filter the map's layers.
 // Uses: map, HOME_VIEW, stopsMinzoom, MODE_COLORS, ACCESS_COLORS, ACCESS_LABELS (app.js);
-// LINES_COPY_IDS, STOPS_COPY_IDS (highlight.js); updateMapNotice,
+// LINES_COPY_IDS, STOPS_COPY_IDS, setMixedStops (highlight.js); updateMapNotice,
 // selectionActive, clearSelection (popup.js).
 
 const ACCESS_DEFAULT = { "true": true, "partial": true, "false": false, "unknown": false };
@@ -56,6 +56,7 @@ const startsAWord = (text, query) => ` ${text}`.includes(` ${query}`);
 let LINES = [];  // records from lines.json
 let CITY_LABELS = {};  // INSEE code → "Name (département)", from lines.json
 let CITY_BBOXES = {};  // INSEE code → its stops' bounding box, from lines.json
+let MIXED_STOPS = {};  // stop_id → {route_id: status}, stops whose lines differ, from lines.json
 const accessState = { ...ACCESS_DEFAULT };
 const selectedCities = new Set();  // INSEE codes
 let cityFilterActive = false;  // whether modes were switched on for it
@@ -106,6 +107,20 @@ function visibleRouteIds() {
   return ids;
 }
 
+// The stops whose lines shown on the map (route ids, among the selected
+// accessibilities) have different statuses, e.g. Châtelet - Les Halles with
+// RER A (partial) and D (not accessible), but not with RER D alone.
+// "Inconnu" is ignored: MIXED_STOPS leaves it out (see mixed_stops in
+// build_tiles.py).
+function mixedStopIds(routeIds, access) {
+  const shown = new Set(routeIds);
+  return Object.entries(MIXED_STOPS)
+    .filter(([, lines]) => new Set(Object.entries(lines)
+      .filter(([routeId, status]) => shown.has(routeId) && access.includes(status))
+      .map(([, status]) => status)).size > 1)
+    .map(([stopId]) => stopId);
+}
+
 function applyFilters() {
   // A filter change is a new view of the map: drop any selection, which
   // could otherwise stay highlighted (with its popup and "Revenir à la vue
@@ -125,6 +140,7 @@ function applyFilters() {
     // Mirror the Streamlit app: no accessibility selected → no stops at all.
     map.setLayoutProperty(id, "visibility", access.length ? "visible" : "none");
   }
+  setMixedStops(mixedStopIds(ids, access));
   shownLineCount = ids.length;
   updateStats();
   syncResetButton();

@@ -36,6 +36,7 @@ from prepare_data import (
     STOP_AREA_PREFIX,
     add_streetview_coordinates,
     drop_unrated_ter_platforms,
+    parse_train_comment,
     prepare_accessibility_metro,
 )
 
@@ -174,6 +175,70 @@ def test_train_accessibility_level_ids_are_known(df_accessibility_train):
     actual = set(df_accessibility_train["accessibility_level_id"].dropna().unique())
     unexpected = actual - known
     assert not unexpected, f"Unknown accessibility_level_id values in train file: {unexpected}"
+
+
+@skip_if_no_data
+def test_train_comments_are_all_parsed(df_accessibility_train, gdf_stops):
+    """Every `commentaire` of accessibilite-en-gare.csv must be understood by
+    parse_train_comment, and name only lines serving its station. Otherwise
+    the station silently keeps its single station-level status for all its
+    lines (e.g. Châtelet - Les Halles: RER A and B shown "non accessible"):
+    add the new phrasing to parse_train_comment.
+    """
+    commented = df_accessibility_train.dropna(subset=["commentaire"])
+    stop_ids = commented["stop_point_id"].str.replace("stop_point:", "", regex=False)
+    problems = []
+    for stop_id, name, comment in zip(stop_ids, commented["stop_name"], commented["commentaire"]):
+        statuses = parse_train_comment(comment)
+        if statuses is None:
+            problems.append(f"{name}: unparsed comment {comment!r}")
+            continue
+        served = set(gdf_stops.loc[gdf_stops["stop_id"] == stop_id, "route_long_name"])
+        if unknown := set(statuses) - served:
+            problems.append(f"{name}: line(s) {sorted(unknown)} not served, in {comment!r}")
+    assert not problems, "\n".join(problems)
+
+
+# ── parse_train_comment on synthetic comments ─────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "comment, expected",
+    [
+        (  # Several clauses; "Ligne A et B": several lines; extra spaces.
+            "Ligne A et B accessibles sur demande auprès d'un agent en station. "
+            "Ligne  D non accessible.",
+            {"A": ("partial", "agent"), "B": ("partial", "agent"), "D": ("false", None)},
+        ),
+        (  # Comma-separated lines; no final period; Accès Plus Transilien = reservation.
+            "Ligne H accessible en toute autonomie. Lignes B, D et K accessibles "
+            "sur réservation préalable auprès du service Accès Plus Transilien",
+            {"H": ("true", None), "B": ("partial", "reservation"),
+             "D": ("partial", "reservation"), "K": ("partial", "reservation")},
+        ),
+        (  # Both "partial" ways together, in either order: "reservation".
+            "Ligne C accessible sur demande auprès d'un agent en station et accessible "
+            "sur réservation préalable auprès du service AssistenGare.",
+            {"C": ("partial", "reservation")},
+        ),
+        (
+            "Ligne E et C accessible sur réservation préalable auprès du service "
+            "AssistenGare et sur demande auprès d'un agent en station",
+            {"E": ("partial", "reservation"), "C": ("partial", "reservation")},
+        ),
+        (  # Clauses joined by "et", lowercase "ligne", curly apostrophe.
+            "Ligne H accessible en toute autonomie et  ligne D  assistance nécessaire "
+            "pour les clients en FR afin d’accéder aux trains.",
+            {"H": ("true", None), "D": ("partial", "reservation")},
+        ),
+        # Unknown phrasings: the whole comment is rejected, not partly read.
+        ("Ligne H accessible en toute autonomie. Ligne C accessible avec rampe.", None),
+        ("Travaux en cours. Ligne C non accessible.", None),
+        ("Ligne C non accessible jusqu'en 2027.", None),
+    ],
+)
+def test_parse_train_comment(comment, expected):
+    assert parse_train_comment(comment) == expected
 
 
 # ── prepare_accessibility_metro against the real stops file ────────────────
@@ -462,21 +527,47 @@ def test_no_stops_with_missing_mode(processed_stops):
 
 
 @skip_if_no_processed
-def test_no_stop_mixes_two_confirmed_accessibility_statuses(processed_stops):
-    """A physical stop can have several rows, one per line (see prepare_data.py
-    module docstring). In practice, no stop has ever mixed two different
-    *confirmed* statuses (true/partial/false) across its lines — only a
-    confirmed status alongside "unknown" (no data) on another line.
+def test_processed_chatelet_rer_statuses_per_line(processed_stops):
+    """Châtelet - Les Halles is rated "non accessible" as a station, but its
+    comment makes RER A and B partial ("agent"): checks the per-line statuses
+    and details from parse_train_comment reach the processed stops."""
+    rows = processed_stops[
+        (processed_stops["stop_name"] == "Châtelet - Les Halles")
+        & (processed_stops["mode"] == "RER")
+    ]
+    statuses = {
+        line: (status, None if pd.isna(detail) else detail)
+        for line, status, detail in zip(
+            rows["route_long_name"], rows["ArRAccessibility"], rows["access_detail"]
+        )
+    }
+    assert statuses == {"A": ("partial", "agent"), "B": ("partial", "agent"), "D": ("false", None)}
 
-    If this ever fails, real mixed-status stops exist: a single dot can no
-    longer represent a stop's accessibility without losing information, and
-    the map should show both ends of the range (e.g. a two-tone marker)
-    instead of one color, as this test's failure signals it's time to revisit.
+
+@skip_if_no_processed
+def test_processed_access_detail_only_on_partial_trains(processed_stops):
+    """access_detail is set exactly on partial train/RER stops: every such
+    stop can say how to board, and no other stop claims a way to."""
+    is_train = processed_stops["mode"].isin(["RER", "Transilien", "TER"])
+    is_partial = processed_stops["ArRAccessibility"] == "partial"
+    has_detail = processed_stops["access_detail"].notna()
+    assert (has_detail == (is_train & is_partial)).all()
+
+
+@skip_if_no_processed
+def test_no_stop_mixes_accessible_and_inaccessible(processed_stops):
+    """A stop whose shown lines have different statuses is drawn in the
+    "partial" color (mixed_stops in build_tiles.py). Fair for today's mixes
+    (accessible or not + partial), but a stop with an accessible line and an
+    inaccessible one would show orange even with "Partiellement accessible"
+    unticked. Warns (doesn't fail — the CI workflow turns this into a GitHub
+    issue) if one appears, in any mode, so a two-color marker can be
+    considered with a real example.
     """
-    confirmed = processed_stops[processed_stops["ArRAccessibility"] != "unknown"]
-    distinct_per_stop = confirmed.groupby("stop_id")["ArRAccessibility"].nunique()
-    offenders = distinct_per_stop[distinct_per_stop > 1]
-    assert offenders.empty, (
-        f"{len(offenders)} stop(s) mix two different confirmed accessibility "
-        f"statuses, e.g. stop_id={offenders.index[0]!r}"
-    )
+    statuses = processed_stops.groupby("stop_id")["ArRAccessibility"].agg(set)
+    both = statuses[statuses.map(lambda s: {"true", "false"} <= s)]
+    if not both.empty:
+        warnings.warn(
+            f"Stop mixing accessible and inaccessible lines: {len(both)} stop(s), "
+            f"e.g. stop_id={both.index[0]!r}"
+        )

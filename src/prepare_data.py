@@ -8,6 +8,7 @@ Usage:
     python src/prepare_data.py
 """
 
+import re
 from pathlib import Path
 
 import geopandas as gpd
@@ -204,6 +205,66 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
     return out
 
 
+def parse_train_comment(comment: str) -> dict[str, tuple[str, str | None]] | None:
+    """Per-line status and detail from a station's `commentaire` in
+    accessibilite-en-gare.csv, e.g. Châtelet - Les Halles: "Ligne A et B
+    accessibles sur demande auprès d'un agent en station. Ligne D non
+    accessible." → {"A": ("partial", "agent"), "B": ("partial", "agent"),
+    "D": ("false", None)}. Keys are RER/Transilien line letters, i.e. their
+    route_long_name. The detail says how a partial line can be boarded,
+    "reservation" or "agent" (see prepare_accessibility_train), None for
+    other statuses.
+
+    The comment is split into one clause per group of lines ("Lignes B, D
+    et K accessibles sur ..."), separated by ". " or " et " (Saint-Denis);
+    each clause must fully match one of the known phrasings. Returns None
+    otherwise: the station then keeps its single station-level status, and
+    test_train_comments_are_all_parsed fails so the new phrasing gets added.
+    """
+    # Comments still name Accès Plus Transilien, since merged into
+    # Assist'enGare: both are the same "reservation".
+    reservation = (
+        r"sur réservation préalable auprès du service (?:Accès Plus Transilien|AssistenGare)"
+    )
+    agent = r"sur demande auprès d'un agent en station"
+    status_patterns = {
+        r"accessibles? en toute autonomie": ("true", None),
+        rf"accessibles? {reservation}": ("partial", "reservation"),
+        rf"accessibles? {agent}": ("partial", "agent"),
+        # Both ways, in either order (Gare d'Austerlitz, Neuilly - Porte
+        # Maillot): what "reservation" means anyway (see
+        # prepare_accessibility_train).
+        rf"accessibles? (?:{reservation} et (?:accessibles? )?{agent}"
+        rf"|{agent} et (?:accessibles? )?{reservation})": ("partial", "reservation"),
+        # Saint-Denis, line D ("FR": "fauteuil roulant"): the same assistance,
+        # and its station's level (3).
+        r"assistance nécessaire pour les clients en FR afin d'accéder aux trains": (
+            "partial", "reservation"),
+        r"non accessibles?": ("false", None),
+    }
+    clause_start = r"(?:\.? | et )(?=(?i:lignes?) [A-Z]\b)"
+    clause_pattern = r"(?i:lignes?) (?P<lines>[A-Z](?:(?:, | et )[A-Z])*) (?P<status>.+?)\.?"
+
+    # Collapse runs of spaces (e.g. "Ligne B  accessible") and use straight
+    # apostrophes, so the patterns don't have to allow for them.
+    comment = " ".join(comment.replace("’", "'").split())
+    statuses = {}
+    for clause in re.split(clause_start, comment):
+        match = re.fullmatch(clause_pattern, clause)
+        if not match:
+            return None
+        status = next(
+            (s for pattern, s in status_patterns.items()
+             if re.fullmatch(pattern, match["status"], re.IGNORECASE)),
+            None,
+        )
+        if status is None:
+            return None
+        for line in re.split(r", | et ", match["lines"]):
+            statuses[line] = status
+    return statuses
+
+
 def prepare_accessibility_train(
     df: pd.DataFrame, gdf_stops: gpd.GeoDataFrame
 ) -> pd.DataFrame:
@@ -212,19 +273,47 @@ def prepare_accessibility_train(
     - Strips the "stop_point:" prefix from stop_point_id and renames it stop_id.
     - Maps accessibility_level_id to the shared vocabulary:
         6 → true, 3/4 → partial, 1 → false, NaN → unknown.
-    - Merges with gdf_stops to get one row per (stop_id, route_long_name) pair.
+    - Keeps how a partial station can be boarded in access_detail (shown
+      in the stop popup, merged as "partial" in the filter), null for other
+      statuses:
+        - "reservation" (level 3): assistance booked with Assist'enGare.
+          Per the dataset page, SNCF also helps passengers who haven't
+          booked, but only commits to doing its best ("obligation de
+          moyens"); booking makes it a commitment ("obligation de
+          résultat"):
+          https://data.iledefrance-mobilites.fr/explore/dataset/accessibilite-en-gare/information/
+        - "agent" (level 4): on request to a station agent.
+    - Merges with gdf_stops (the station's lines) to get one row per
+      (stop_id, route_long_name) pair.
+    - The file has one row per station ("gare"), so its level sums up all
+      the station's lines; when they differ, its `commentaire` details them
+      (e.g. Châtelet - Les Halles: level "non accessible", but lines A and B
+      "sur demande auprès d'un agent"). The lines named there get their own
+      status and detail (parse_train_comment); the others (e.g. TER lines,
+      never named) keep the station's.
     """
     accessibility_map = {1: "false", 3: "partial", 4: "partial", 6: "true"}
+    detail_map = {3: "reservation", 4: "agent"}
     train_modes = {"LocalTrain", "RapidTransit", "regionalRail"}
 
-    accessibility = df[["stop_point_id", "accessibility_level_id"]].copy()
+    accessibility = df[["stop_point_id", "accessibility_level_id", "commentaire"]].copy()
     accessibility["stop_id"] = accessibility["stop_point_id"].str.replace(
         "stop_point:", "", regex=False
     )
     accessibility["ArRAccessibility"] = (
         accessibility["accessibility_level_id"].map(accessibility_map).fillna("unknown")
     )
-    accessibility = accessibility[["stop_id", "ArRAccessibility"]]
+    accessibility["access_detail"] = accessibility["accessibility_level_id"].map(detail_map)
+    commented = accessibility.dropna(subset=["commentaire"])
+    line_statuses = pd.DataFrame(
+        [
+            {"stop_id": stop_id, "route_long_name": line,
+             "line_status": status, "line_detail": detail}
+            for stop_id, comment in zip(commented["stop_id"], commented["commentaire"])
+            for line, (status, detail) in (parse_train_comment(comment) or {}).items()
+        ],
+        columns=["stop_id", "route_long_name", "line_status", "line_detail"],
+    )
 
     train_stop_lines = (
         gdf_stops[gdf_stops["mode"].isin(train_modes)][
@@ -233,11 +322,20 @@ def prepare_accessibility_train(
         .drop_duplicates()
         .rename(columns={"id": "route_id"})
     )
-    return (
-        train_stop_lines.merge(accessibility, on="stop_id", how="left")
+    out = (
+        train_stop_lines.merge(
+            accessibility[["stop_id", "ArRAccessibility", "access_detail"]],
+            on="stop_id", how="left",
+        )
         .fillna({"ArRAccessibility": "unknown"})
-        .reset_index(drop=True)
+        .merge(line_statuses, on=["stop_id", "route_long_name"], how="left")
     )
+    # A line named in the comment takes both its status and its detail (none
+    # when not partial), never the station's detail.
+    named = out["line_status"].notna()
+    out.loc[named, "ArRAccessibility"] = out.loc[named, "line_status"]
+    out.loc[named, "access_detail"] = out.loc[named, "line_detail"]
+    return out.drop(columns=["line_status", "line_detail"]).reset_index(drop=True)
 
 
 def prepare_accessibility_fixed_line(
@@ -327,11 +425,12 @@ def join_accessibility(
     of modes, so no key collision happens today and nothing is dropped here -
     this is a safety net, not an active conflict-resolution path.
     Stops with no match get "unknown" in ArRAccessibility.
+    access_detail (train tables only) is carried along, null elsewhere.
     """
     combined = pd.concat(accessibility_dfs, ignore_index=True)
     combined = combined.drop_duplicates(subset=["stop_id", "route_id"], keep="last")
     enriched = stops.merge(
-        combined[["stop_id", "route_id", "ArRAccessibility"]],
+        combined.reindex(columns=["stop_id", "route_id", "ArRAccessibility", "access_detail"]),
         left_on=["stop_id", "id"],
         right_on=["stop_id", "route_id"],
         how="left",

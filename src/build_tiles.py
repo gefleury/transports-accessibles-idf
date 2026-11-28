@@ -5,7 +5,8 @@ Packaging step of the pipeline:
   statically to the map;
 - lines.json — one record per transport line (name, mode, bounding box,
   accessibility counts, overall and per city), plus the city labels, used
-  by the sidebar to build the filter widgets.
+  by the sidebar to build the filter widgets, and the stops whose lines
+  have different statuses (colored "partial" on the map).
 
 Requires tippecanoe (https://github.com/felt/tippecanoe).
 Run from the repo root:
@@ -69,6 +70,7 @@ STOPS_ATTRIBUTES = [
     "route_long_name",
     "mode",
     "ArRAccessibility",
+    "access_detail",
     "nom_commune",
     "streetview_lng",
     "streetview_lat",
@@ -160,6 +162,28 @@ def line_cities(stops: list[dict]) -> tuple[dict, dict]:
     return per_line, labels
 
 
+def mixed_stops(stops: list[dict]) -> dict[str, dict[str, str]]:
+    """Stops whose lines have different known statuses, e.g. Châtelet - Les
+    Halles: RER A and B partial, RER D not accessible.
+
+    Takes the stops' GeoJSON properties. Returns {stop_id: {route id:
+    status}}. Each line of a stop is a separate feature, stacked at the
+    same point: the frontend draws such a stop in the "partial" color when
+    the lines it shows have different statuses, rather than whichever
+    feature happens to be on top. "unknown" is left out: a known status
+    alongside it isn't contradicted (thousands of bus stops), and the map
+    already draws known statuses on top.
+    """
+    statuses = defaultdict(dict)
+    for stop in stops:
+        if stop["ArRAccessibility"] != "unknown":
+            statuses[stop["stop_id"]][stop["id"]] = stop["ArRAccessibility"]
+    return {
+        stop_id: lines for stop_id, lines in statuses.items()
+        if len(set(lines.values())) > 1
+    }
+
+
 def bbox(points) -> list[float]:
     """Bounding box of (lng, lat) points, [west, south, east, north]. 4
     decimals: ~10 m, plenty for framing the map, and a smaller lines.json."""
@@ -201,7 +225,8 @@ def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
         features = json.load(f)["features"]
     with stops_src.open() as f:
         stop_features = json.load(f)["features"]
-    cities_per_line, city_labels = line_cities([feat["properties"] for feat in stop_features])
+    stop_properties = [feat["properties"] for feat in stop_features]
+    cities_per_line, city_labels = line_cities(stop_properties)
     records = [
         {attr: feat["properties"].get(attr) for attr in LINES_JSON_ATTRIBUTES}
         | {"bbox": line_bbox(feat["geometry"]),
@@ -213,6 +238,7 @@ def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
         "updated_on": date.fromtimestamp(src.stat().st_mtime).isoformat(),
         "cities": city_labels,
         "city_bboxes": city_bboxes(stop_features),
+        "mixed_stops": mixed_stops(stop_properties),
         "lines": records,
     }
     with out.open("w") as f:
