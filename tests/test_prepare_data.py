@@ -208,27 +208,28 @@ def test_train_comments_are_all_parsed(df_accessibility_train, gdf_stops):
         (  # Several clauses; "Ligne A et B": several lines; extra spaces.
             "Ligne A et B accessibles sur demande auprès d'un agent en station. "
             "Ligne  D non accessible.",
-            {"A": "partial", "B": "partial", "D": "false"},
+            {"A": ("partial", "agent"), "B": ("partial", "agent"), "D": ("false", None)},
         ),
-        (  # Comma-separated lines; no final period.
+        (  # Comma-separated lines; no final period; Accès Plus Transilien = reservation.
             "Ligne H accessible en toute autonomie. Lignes B, D et K accessibles "
             "sur réservation préalable auprès du service Accès Plus Transilien",
-            {"H": "true", "B": "partial", "D": "partial", "K": "partial"},
+            {"H": ("true", None), "B": ("partial", "reservation"),
+             "D": ("partial", "reservation"), "K": ("partial", "reservation")},
         ),
-        (  # Both "partial" ways together, in either order.
+        (  # Both "partial" ways together, in either order: "reservation".
             "Ligne C accessible sur demande auprès d'un agent en station et accessible "
             "sur réservation préalable auprès du service AssistenGare.",
-            {"C": "partial"},
+            {"C": ("partial", "reservation")},
         ),
         (
             "Ligne E et C accessible sur réservation préalable auprès du service "
             "AssistenGare et sur demande auprès d'un agent en station",
-            {"E": "partial", "C": "partial"},
+            {"E": ("partial", "reservation"), "C": ("partial", "reservation")},
         ),
         (  # Clauses joined by "et", lowercase "ligne", curly apostrophe.
             "Ligne H accessible en toute autonomie et  ligne D  assistance nécessaire "
             "pour les clients en FR afin d’accéder aux trains.",
-            {"H": "true", "D": "partial"},
+            {"H": ("true", None), "D": ("partial", "reservation")},
         ),
         # Unknown phrasings: the whole comment is rejected, not partly read.
         ("Ligne H accessible en toute autonomie. Ligne C accessible avec rampe.", None),
@@ -528,14 +529,29 @@ def test_no_stops_with_missing_mode(processed_stops):
 @skip_if_no_processed
 def test_processed_chatelet_rer_statuses_per_line(processed_stops):
     """Châtelet - Les Halles is rated "non accessible" as a station, but its
-    comment makes RER A and B partial: checks the per-line statuses from
-    parse_train_comment reach the processed stops."""
+    comment makes RER A and B partial ("agent"): checks the per-line statuses
+    and details from parse_train_comment reach the processed stops."""
     rows = processed_stops[
         (processed_stops["stop_name"] == "Châtelet - Les Halles")
         & (processed_stops["mode"] == "RER")
     ]
-    statuses = dict(zip(rows["route_long_name"], rows["ArRAccessibility"]))
-    assert statuses == {"A": "partial", "B": "partial", "D": "false"}
+    statuses = {
+        line: (status, None if pd.isna(detail) else detail)
+        for line, status, detail in zip(
+            rows["route_long_name"], rows["ArRAccessibility"], rows["access_detail"]
+        )
+    }
+    assert statuses == {"A": ("partial", "agent"), "B": ("partial", "agent"), "D": ("false", None)}
+
+
+@skip_if_no_processed
+def test_processed_access_detail_only_on_partial_trains(processed_stops):
+    """access_detail is set exactly on partial train/RER stops: every such
+    stop can say how to board, and no other stop claims a way to."""
+    is_train = processed_stops["mode"].isin(["RER", "Transilien", "TER"])
+    is_partial = processed_stops["ArRAccessibility"] == "partial"
+    has_detail = processed_stops["access_detail"].notna()
+    assert (has_detail == (is_train & is_partial)).all()
 
 
 @skip_if_no_processed

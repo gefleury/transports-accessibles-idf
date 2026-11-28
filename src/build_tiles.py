@@ -70,6 +70,7 @@ STOPS_ATTRIBUTES = [
     "route_long_name",
     "mode",
     "ArRAccessibility",
+    "access_detail",
     "nom_commune",
     "streetview_lng",
     "streetview_lat",

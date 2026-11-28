@@ -1317,9 +1317,17 @@ summary {
 }
 
 /* Shown when a line's platforms at this stop differ in accessibility. */
-.maplibregl-popup-content .status-note {
+.maplibregl-popup-content .status-note,
+.maplibregl-popup-content .access-detail {
   color: #666;
   font-size: 0.9em;
+}
+
+/* Assist'enGare in the detail: same grey as its text, underlined to show
+   it's a link, rather than the browser's blue. */
+.maplibregl-popup-content a.access-detail-link {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* Separates distinct stops merged into one popup at low zoom. */

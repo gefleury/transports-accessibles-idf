@@ -100,8 +100,9 @@ function groupStopLines(stopFeatures) {
     if (!byStop.has(p.stop_name)) byStop.set(p.stop_name, new Map());
     const stopLines = byStop.get(p.stop_name);
     const key = `${p.mode}|${p.route_long_name}`;
-    if (!stopLines.has(key)) stopLines.set(key, { ...p, statuses: new Set() });
+    if (!stopLines.has(key)) stopLines.set(key, { ...p, statuses: new Set(), details: new Set() });
     stopLines.get(key).statuses.add(p.ArRAccessibility);
+    if (p.access_detail) stopLines.get(key).details.add(p.access_detail);
   }
   return byStop;
 }
@@ -166,11 +167,29 @@ const STREETVIEW_AMBIGUOUS_ICON = `<span class="streetview-link is-disabled" ari
     <path d="M2.5 2.5l19 19" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" /></svg></span>`;
 const STREETVIEW_AMBIGUOUS_NOTE = '<span class="streetview-hint">Zoomez</span>';
 
+// How a partial train/RER station can be boarded (access_detail, see
+// prepare_accessibility_train): shown under its badge, while the filter and
+// the map keep a single "partial".
+// Each line kept under ~40 characters: the popup is ~75% of a phone's width.
+const ASSIST_EN_GARE = '<a class="access-detail-link"'
+  + ' href="https://www.garesetconnexions.sncf/fr/service-client/service-assistance-gare-PMR"'
+  + ' target="_blank" rel="noopener">Assist’enGare</a>';
+const ACCESS_DETAILS = {
+  "reservation": `Sur réservation (${ASSIST_EN_GARE})<br>`
+    + "Sinon, assistance possible mais non garantie",
+  "agent": "Sur demande auprès d'un agent en station",
+};
+
+function accessDetailsHtml(details) {
+  return Array.from(details, d =>
+    `<br><span class="access-detail" data-access-detail="${d}">${ACCESS_DETAILS[d]}</span>`).join("");
+}
+
 function lineRowHtml(line) {
   // Fixed order (accessible first), whichever platform was found first.
   const badges = Object.keys(ACCESS_LABELS)
     .filter(status => line.statuses.has(status))
-    .map(accessBadge)
+    .map(status => accessBadge(status) + (status === "partial" ? accessDetailsHtml(line.details) : ""))
     .join("<br>");
   // TER and Transilien stations can list several platforms ("quais");
   // other modes' stops are split by direction of travel.
