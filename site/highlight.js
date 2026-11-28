@@ -109,6 +109,22 @@ function addHighlightLayers(beforeId) {
   map.addLayer(HOVERED_STOP_LAYER, beforeId);
 }
 
+// Draw the given stops (stop_id) in the "partial" color, in every layer
+// drawing stops (see stopColor in app.js). A data-driven paint change, so
+// only on a filter change (applyFilters in sidebar.js), and only if the list
+// changed.
+let mixedStopsKey = "[]";
+function setMixedStops(stopIds) {
+  const key = JSON.stringify(stopIds);
+  if (key === mixedStopsKey) return;
+  for (const [id, transform] of [
+    ["stops"], [STOPS_FADED_LAYER.id, fade], [STOPS_HIGHLIGHT_LAYER.id], [HOVERED_STOP_LAYER.id],
+  ]) {
+    map.setPaintProperty(id, "circle-color", stopColor(transform, stopIds));
+  }
+  mixedStopsKey = key;
+}
+
 function setFaded(faded) {
   for (const [layer, property, opacity] of BASE_OPACITY) {
     map.setPaintProperty(layer, property, faded ? 0 : opacity);

@@ -8,6 +8,7 @@ Usage:
     python src/prepare_data.py
 """
 
+import re
 from pathlib import Path
 
 import geopandas as gpd
@@ -204,6 +205,55 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
     return out
 
 
+def parse_train_comment(comment: str) -> dict[str, str] | None:
+    """Per-line status from a station's `commentaire` in
+    accessibilite-en-gare.csv, e.g. Châtelet - Les Halles: "Ligne A et B
+    accessibles sur demande auprès d'un agent en station. Ligne D non
+    accessible." → {"A": "partial", "B": "partial", "D": "false"}. Keys are
+    RER/Transilien line letters, i.e. their route_long_name.
+
+    The comment is split into one clause per group of lines ("Lignes B, D
+    et K accessibles sur ..."), separated by ". " or " et " (Saint-Denis);
+    each clause must fully match one of the known phrasings. Returns None
+    otherwise: the station then keeps its single station-level status, and
+    test_train_comments_are_all_parsed fails so the new phrasing gets added.
+    """
+    # Both "partial" ways can be listed together, in either order (e.g. Gare
+    # d'Austerlitz, Neuilly - Porte Maillot).
+    on_request = (
+        r"(?:sur demande auprès d'un agent en station"
+        r"|sur réservation préalable auprès du service (?:Accès Plus Transilien|AssistenGare))"
+    )
+    status_patterns = {
+        r"accessibles? en toute autonomie": "true",
+        rf"accessibles? {on_request}(?: et (?:accessibles? )?{on_request})?": "partial",
+        # Saint-Denis, line D ("FR": "fauteuil roulant").
+        r"assistance nécessaire pour les clients en FR afin d'accéder aux trains": "partial",
+        r"non accessibles?": "false",
+    }
+    clause_start = r"(?:\.? | et )(?=(?i:lignes?) [A-Z]\b)"
+    clause_pattern = r"(?i:lignes?) (?P<lines>[A-Z](?:(?:, | et )[A-Z])*) (?P<status>.+?)\.?"
+
+    # Collapse runs of spaces (e.g. "Ligne B  accessible") and use straight
+    # apostrophes, so the patterns don't have to allow for them.
+    comment = " ".join(comment.replace("’", "'").split())
+    statuses = {}
+    for clause in re.split(clause_start, comment):
+        match = re.fullmatch(clause_pattern, clause)
+        if not match:
+            return None
+        status = next(
+            (s for pattern, s in status_patterns.items()
+             if re.fullmatch(pattern, match["status"], re.IGNORECASE)),
+            None,
+        )
+        if status is None:
+            return None
+        for line in re.split(r", | et ", match["lines"]):
+            statuses[line] = status
+    return statuses
+
+
 def prepare_accessibility_train(
     df: pd.DataFrame, gdf_stops: gpd.GeoDataFrame
 ) -> pd.DataFrame:
@@ -213,18 +263,31 @@ def prepare_accessibility_train(
     - Maps accessibility_level_id to the shared vocabulary:
         6 → true, 3/4 → partial, 1 → false, NaN → unknown.
     - Merges with gdf_stops to get one row per (stop_id, route_long_name) pair.
+    - The level is per station ("gare"); a station whose lines differ says so
+      in its `commentaire` (e.g. Châtelet - Les Halles: level "non
+      accessible", but lines A and B "sur demande auprès d'un agent"). The
+      lines named there get their own status (parse_train_comment); the
+      others (e.g. TER lines, never named) keep the station's.
     """
     accessibility_map = {1: "false", 3: "partial", 4: "partial", 6: "true"}
     train_modes = {"LocalTrain", "RapidTransit", "regionalRail"}
 
-    accessibility = df[["stop_point_id", "accessibility_level_id"]].copy()
+    accessibility = df[["stop_point_id", "accessibility_level_id", "commentaire"]].copy()
     accessibility["stop_id"] = accessibility["stop_point_id"].str.replace(
         "stop_point:", "", regex=False
     )
     accessibility["ArRAccessibility"] = (
         accessibility["accessibility_level_id"].map(accessibility_map).fillna("unknown")
     )
-    accessibility = accessibility[["stop_id", "ArRAccessibility"]]
+    commented = accessibility.dropna(subset=["commentaire"])
+    line_statuses = pd.DataFrame(
+        [
+            {"stop_id": stop_id, "route_long_name": line, "line_status": status}
+            for stop_id, comment in zip(commented["stop_id"], commented["commentaire"])
+            for line, status in (parse_train_comment(comment) or {}).items()
+        ],
+        columns=["stop_id", "route_long_name", "line_status"],
+    )
 
     train_stop_lines = (
         gdf_stops[gdf_stops["mode"].isin(train_modes)][
@@ -233,11 +296,15 @@ def prepare_accessibility_train(
         .drop_duplicates()
         .rename(columns={"id": "route_id"})
     )
-    return (
-        train_stop_lines.merge(accessibility, on="stop_id", how="left")
+    out = (
+        train_stop_lines.merge(
+            accessibility[["stop_id", "ArRAccessibility"]], on="stop_id", how="left"
+        )
         .fillna({"ArRAccessibility": "unknown"})
-        .reset_index(drop=True)
+        .merge(line_statuses, on=["stop_id", "route_long_name"], how="left")
     )
+    out["ArRAccessibility"] = out["line_status"].fillna(out["ArRAccessibility"])
+    return out.drop(columns=["line_status"]).reset_index(drop=True)
 
 
 def prepare_accessibility_fixed_line(

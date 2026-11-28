@@ -8,8 +8,8 @@
 // (index.html): app.js, sidebar.js, popup.js, highlight.js. While loading, a
 // script only uses what earlier ones define; anything from later ones is
 // used at run time (page load, user events).
-// Uses: buildSidebar, applyFilters, LINES, CITY_LABELS, CITY_BBOXES (sidebar.js); addHighlightLayers,
-// STOPS_COPY_IDS (highlight.js).
+// Uses: buildSidebar, applyFilters, LINES, CITY_LABELS, CITY_BBOXES, MIXED_STOPS (sidebar.js);
+// addHighlightLayers, STOPS_COPY_IDS (highlight.js).
 
 const MODE_COLORS = {
   "Bus": "#888888",
@@ -84,7 +84,12 @@ function colorExpression(property, colors, fallback, transform = c => c) {
     transform(fallback)];
 }
 const lineColor = transform => colorExpression("mode", MODE_COLORS, "#95A5A6", transform);
-const stopColor = transform => colorExpression("ArRAccessibility", ACCESS_COLORS, "#888888", transform);
+// A stop's lines are stacked features at the same point: the stops listed in
+// `mixed` (their shown lines differ in status, see mixedStopIds in
+// sidebar.js) take the "partial" color on all of them.
+const stopColor = (transform = c => c, mixed = []) => ["case",
+  ["in", ["get", "stop_id"], ["literal", mixed]], transform(ACCESS_COLORS.partial),
+  colorExpression("ArRAccessibility", ACCESS_COLORS, "#888888", transform)];
 
 const LINES_LAYER = {
   id: "lines",
@@ -157,6 +162,7 @@ map.on("load", async () => {
   LINES = payload.lines;
   CITY_LABELS = payload.cities;
   CITY_BBOXES = payload.city_bboxes;
+  MIXED_STOPS = payload.mixed_stops;
   document.getElementById("updated").textContent =
     "Données mises à jour le " +
     new Date(payload.updated_on).toLocaleDateString("fr-FR");

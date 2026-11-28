@@ -8,7 +8,23 @@ import sys
 
 sys.path.insert(0, "src")
 
-from build_tiles import line_cities
+from build_tiles import line_cities, mixed_stops
+
+
+def test_mixed_stops():
+    def stop(stop_id, line, status):
+        return {"stop_id": stop_id, "id": line, "ArRAccessibility": status}
+
+    stops = [
+        stop("chatelet", "A", "partial"),
+        stop("chatelet", "B", "partial"),
+        stop("chatelet", "D", "false"),
+        stop("same", "A", "true"),
+        stop("same", "B", "true"),
+        stop("with-unknown", "A", "true"),  # unknown doesn't make a mix
+        stop("with-unknown", "B", "unknown"),
+    ]
+    assert mixed_stops(stops) == {"chatelet": {"A": "partial", "B": "partial", "D": "false"}}
 
 
 def test_line_cities():
