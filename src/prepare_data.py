@@ -77,14 +77,14 @@ def prepare_lines(
     return out_gdf
 
 
-def add_bus_period(
+def add_bus_categories(
     lines: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
 ) -> gpd.GeoDataFrame:
-    """Add bus_period: whether each bus line runs at night ("night"), in the
-    evening ("evening"), or else (null). The sidebar hides both by default,
-    and labels night lines "(bus de nuit)".
+    """Add two bus line categories from referentiel-des-lignes, joined on
+    the line id; null for other lines.
 
-    Both come from referentiel-des-lignes, joined on the line id:
+    bus_period: when the line runs. The sidebar hides both values by
+    default, and badges night lines "bus de nuit".
 
     - "evening": shortname_line "Soir" (e.g. "Soir Poissy", "Soirée
       Pontault-Combault Roissy-en-Brie", mostly on-demand transport). Their
@@ -95,16 +95,28 @@ def add_bus_period(
       leaves out ADP's N1 and N2, shuttles between the CDG terminals. The
       network name can't be used: it is the local network (e.g. "Seine
       Orly"), not "Noctilien".
+
+    bus_service: a service other than a regular bus, which the sidebar
+    badges ("à la demande", "navette aéroport").
+
+    - "on_demand": transportsubmode "demandAndResponseBus", booked in
+      advance ("TàD …" lines, and most "Soir …" ones).
+    - "airport": transportsubmode "airportLinkBus" (ADP's N1 and N2,
+      Magical Shuttle).
     """
     reference = df_line_reference.assign(route_id="IDFM:" + df_line_reference["id_line"])
     columns = ["shortname_line", "transportsubmode"]
     enriched = lines.merge(reference[["route_id", *columns]], on="route_id", how="left")
     is_bus = enriched["mode"] == "Bus"
+    submode = enriched["transportsubmode"].where(is_bus)
     evening = is_bus & (enriched["shortname_line"] == "Soir")
-    night = is_bus & (enriched["transportsubmode"] == "nightBus") & ~evening
+    night = (submode == "nightBus") & ~evening
     enriched["bus_period"] = None
     enriched.loc[night, "bus_period"] = "night"
     enriched.loc[evening, "bus_period"] = "evening"
+    enriched["bus_service"] = submode.map(
+        {"demandAndResponseBus": "on_demand", "airportLinkBus": "airport"}
+    )
     enriched = enriched.drop(columns=columns)
     return gpd.GeoDataFrame(enriched, geometry="geometry", crs=lines.crs)
 
@@ -640,7 +652,7 @@ def main():
     # (join_line_accessibility) come last, once the stops are done.
     print("Preparing lines...")
     lines = prepare_lines(gdf_lines, gdf_stops)
-    lines = add_bus_period(lines, df_line_reference)
+    lines = add_bus_categories(lines, df_line_reference)
 
     print("Preparing stops...")
     accessibility_bus = prepare_accessibility_bus(df_accessibility_bus, gdf_stops)

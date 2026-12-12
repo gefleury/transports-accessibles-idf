@@ -184,16 +184,20 @@ document.addEventListener("keydown", e => {
 // (the first one until moved). The search matches anywhere in a value, or
 // only at the start of a word with wordStart ("cre" finds Créteil, not
 // Vaucresson); values starting with the query come first ("paris": Paris
-// before Cormeilles-en-Parisis). Values are shown as labelOf(value). The list
+// before Cormeilles-en-Parisis). Values are shown as labelOf(value), followed
+// in the list by a grey badge on the right if badgeOf(value) gives one
+// (searched too). The list
 // stays open after a pick, to pick several values seen in it, or closes
 // with closeOnPick, for values searched one at a time (cities). A
 // separator (HTML), if any, is shown between tags. A header element, if
 // any, sits at the top of the open list (the Bus list's night-bus box);
 // open: true opens the list at once, when it's rebuilt from inside it.
 function makeMultiSelect(container, values, selectionSet, onChange,
-                         { placeholder, labelOf = value => value, wordStart = false,
-                           closeOnPick = false, separator = null, header = null, open = false }) {
-  const folded = new Map(values.map(value => [value, foldForSearch(labelOf(value))]));
+                         { placeholder, labelOf = value => value, badgeOf = () => null,
+                           wordStart = false, closeOnPick = false, separator = null,
+                           header = null, open = false }) {
+  const folded = new Map(values.map(value =>
+    [value, foldForSearch([labelOf(value), badgeOf(value)].filter(Boolean).join(" "))]));
   const matches = wordStart ? startsAWord : (text, query) => text.includes(query);
 
   // The panel's × in its top-right corner: the panel stays open while
@@ -313,6 +317,13 @@ function makeMultiSelect(container, values, selectionSet, onChange,
       option.type = "button";
       option.className = "option";
       option.textContent = labelOf(value);
+      const badgeText = badgeOf(value);
+      if (badgeText) {
+        const badge = document.createElement("span");
+        badge.className = "option-badge";
+        badge.textContent = badgeText;
+        option.append(badge);
+      }
       option.addEventListener("click", () => pick(value));
       // mousemove, not mouseenter: the list scrolling under a still mouse
       // (arrow keys) mustn't take the highlight.
@@ -492,19 +503,22 @@ function syncModeRow(mode) {
 }
 
 // Rebuild the line list of one mode, pruning selections to the currently
-// available options — like Streamlit multiselects. Night lines are labelled
-// "(bus de nuit)": their name rarely says it (N12, 4251); evening lines'
-// names do ("Soir …").
+// available options — like Streamlit multiselects. Each line's name is
+// followed by its category's badge, if any (lineCategory).
 function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   const st = modeState[mode];
   const lines = availableLines(mode);
   const names = [...new Set(lines.map(l => l.route_long_name))].sort(collator.compare);
   for (const name of st.lines) if (!names.includes(name)) st.lines.delete(name);
-  const night = new Set(lines.filter(l => l.bus_period === "night").map(l => l.route_long_name));
+  const categories = new Map();
+  for (const line of lines) {
+    const category = lineCategory(line);
+    if (category) categories.set(line.route_long_name, category);
+  }
   const offerNightBuses = mode === "Bus" && nightBusesAvailable();
   makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
     placeholder: "Filtrer par ligne (toutes par défaut)",
-    labelOf: name => (night.has(name) ? `${name} (bus de nuit)` : name),
+    badgeOf: name => categories.get(name),
     header: offerNightBuses ? nightBusOption() : null,
     open: keepOpen,
   });
@@ -512,6 +526,17 @@ function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   modeUI[mode].row.classList.toggle("empty", empty);
   modeUI[mode].box.disabled = empty;
   syncModeRow(mode);
+}
+
+// What a line's name may not say (lines.json's bus_period, bus_service):
+// night (N12, but also 4251), booked in advance, or an airport shuttle.
+// Evening lines' names say it ("Soir …"). IDFM gives each line one sub-mode,
+// so a line has one category at most.
+function lineCategory(line) {
+  if (line.bus_period === "night") return "bus de nuit";
+  if (line.bus_service === "on_demand") return "à la demande";
+  if (line.bus_service === "airport") return "navette aéroport";
+  return null;
 }
 
 // Whether a night or evening bus passes the accessibility and city filters

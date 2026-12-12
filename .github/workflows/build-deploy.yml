@@ -99,7 +99,7 @@ jobs:
           notify "Stop mixing accessible and inaccessible" "Stop mixing accessible and inaccessible lines" \
             'A stop has an accessible line and an inaccessible one: the map draws it in the "partial" color, even with "Partiellement accessible" unticked. Consider a two-color marker'
           notify "Unclassified evening or night bus" "Unclassified evening or night bus line(s)" \
-            "A bus line mentions the evening or night in IDFM's line reference but isn't classed as a night or evening bus, so the map shows it even when night and evening buses are not included: review add_bus_period"
+            "A bus line mentions the evening or night in IDFM's line reference but isn't classed as a night or evening bus, so the map shows it even when night and evening buses are not included: review add_bus_categories"
           notify "Broken external link" "Broken external link(s) on the site" \
             "A link in site/_pages/ or site/_partials/ returns 404/410 or its domain no longer exists (the run's pytest log lists them)"
         env:

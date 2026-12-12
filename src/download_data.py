@@ -34,8 +34,8 @@ DATASETS = [
         "csv",
         DATA_DIR / "accessibilite-en-gare.csv",
     ),
-    # Line reference: tells night buses (transportsubmode "nightBus", e.g.
-    # 4251, not named N…) and evening buses (shortname_line "Soir").
+    # Line reference: tells night, evening, on-demand and airport buses
+    # (add_bus_categories in prepare_data.py).
     (
         "referentiel-des-lignes",
         "csv",

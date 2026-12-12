@@ -38,6 +38,7 @@ LINES_JSON_ATTRIBUTES = [
     "count_inaccessible",
     "count_unknown",
     "bus_period",
+    "bus_service",
 ]
 
 # Zoom range of the generated tiles. Below MIN_ZOOM the map shows only the

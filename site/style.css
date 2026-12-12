@@ -468,6 +468,26 @@ summary {
 
 /* .active, not :hover: the highlight follows the mouse and the arrow keys
    (sidebar.js), the value Enter picks. */
+/* A line's category after its name (lineCategory in sidebar.js): grey, as
+   secondary to the name, and pill-shaped as the tags. Pushed to the right
+   edge, so the badges line up in a column. */
+.option:has(.option-badge) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.option-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: #f4f4f4;
+  color: #555;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .option.active,
 .option:focus-visible {
   background: #e3eef7;
