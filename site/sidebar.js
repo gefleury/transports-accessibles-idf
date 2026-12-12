@@ -186,7 +186,9 @@ document.addEventListener("keydown", e => {
 // Vaucresson); values starting with the query come first ("paris": Paris
 // before Cormeilles-en-Parisis). Values are shown as labelOf(value), followed
 // in the list by a grey badge on the right if badgeOf(value) gives one
-// (searched too). The list
+// (searched too). With groups, the list is split into sections in their order
+// (groupOf(value) gives a value's), each under its heading when more than
+// one has values to show. The list
 // stays open after a pick, to pick several values seen in it, or closes
 // with closeOnPick, for values searched one at a time (cities). A
 // separator (HTML), if any, is shown between tags. A header element, if
@@ -194,6 +196,7 @@ document.addEventListener("keydown", e => {
 // open: true opens the list at once, when it's rebuilt from inside it.
 function makeMultiSelect(container, values, selectionSet, onChange,
                          { placeholder, labelOf = value => value, badgeOf = () => null,
+                           groups = [], groupOf = () => null,
                            wordStart = false, closeOnPick = false, separator = null,
                            header = null, open = false }) {
   const folded = new Map(values.map(value =>
@@ -311,8 +314,12 @@ function makeMultiSelect(container, values, selectionSet, onChange,
     const found = values.filter(value => !selectionSet.has(value) && matches(folded.get(value), query));
     const startsWithQuery = value => folded.get(value).startsWith(query);
     const ranked = [...found.filter(startsWithQuery), ...found.filter(v => !startsWithQuery(v))];
-    shown = ranked;
-    list.replaceChildren(...ranked.map((value, i) => {
+    shown = groups.length
+      ? groups.flatMap(group => ranked.filter(v => groupOf(v) === group))
+      : ranked;
+    // Headings only when there's more than one section to tell apart.
+    const sectionCount = new Set(shown.map(groupOf)).size;
+    list.replaceChildren(...shown.flatMap((value, i) => {
       const option = document.createElement("button");
       option.type = "button";
       option.className = "option";
@@ -328,7 +335,12 @@ function makeMultiSelect(container, values, selectionSet, onChange,
       // mousemove, not mouseenter: the list scrolling under a still mouse
       // (arrow keys) mustn't take the highlight.
       option.addEventListener("mousemove", () => setActive(i));
-      return option;
+      const group = groupOf(value);
+      if (sectionCount < 2 || (i > 0 && groupOf(shown[i - 1]) === group)) return [option];
+      const heading = document.createElement("div");
+      heading.className = "options-heading";
+      heading.textContent = group;
+      return [heading, option];
     }));
     if (!ranked.length) {
       list.innerHTML = `<div class="no-results">${query ? "Aucun résultat" : "Tout est sélectionné"}</div>`;
@@ -503,22 +515,28 @@ function syncModeRow(mode) {
 }
 
 // Rebuild the line list of one mode, pruning selections to the currently
-// available options — like Streamlit multiselects. Each line's name is
-// followed by its category's badge, if any (lineCategory).
+// available options — like Streamlit multiselects. Bus lines are listed by
+// time of day (lines.json's bus_period: night N12 or 4251, whose name may
+// not say it), and a line's name is followed by its service's badge, if any.
 function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   const st = modeState[mode];
   const lines = availableLines(mode);
   const names = [...new Set(lines.map(l => l.route_long_name))].sort(collator.compare);
   for (const name of st.lines) if (!names.includes(name)) st.lines.delete(name);
-  const categories = new Map();
+  const sectionNames = { day: "Bus de jour", evening: "Bus de soirée", night: "Bus de nuit" };
+  const badgeNames = { on_demand: "à la demande", airport: "navette aéroport" };
+  const sections = new Map();
+  const badges = new Map();
   for (const line of lines) {
-    const category = lineCategory(line);
-    if (category) categories.set(line.route_long_name, category);
+    sections.set(line.route_long_name, sectionNames[line.bus_period ?? "day"]);
+    if (line.bus_service) badges.set(line.route_long_name, badgeNames[line.bus_service]);
   }
   const offerNightBuses = mode === "Bus" && nightBusesAvailable();
   makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
     placeholder: "Filtrer par ligne (toutes par défaut)",
-    badgeOf: name => categories.get(name),
+    badgeOf: name => badges.get(name),
+    groups: mode === "Bus" ? Object.values(sectionNames) : [],
+    groupOf: name => sections.get(name),
     header: offerNightBuses ? nightBusOption() : null,
     open: keepOpen,
   });
@@ -526,17 +544,6 @@ function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   modeUI[mode].row.classList.toggle("empty", empty);
   modeUI[mode].box.disabled = empty;
   syncModeRow(mode);
-}
-
-// What a line's name may not say (lines.json's bus_period, bus_service):
-// night (N12, but also 4251), booked in advance, or an airport shuttle.
-// Evening lines' names say it ("Soir …"). IDFM gives each line one sub-mode,
-// so a line has one category at most.
-function lineCategory(line) {
-  if (line.bus_period === "night") return "bus de nuit";
-  if (line.bus_service === "on_demand") return "à la demande";
-  if (line.bus_service === "airport") return "navette aéroport";
-  return null;
 }
 
 // Whether a night or evening bus passes the accessibility and city filters

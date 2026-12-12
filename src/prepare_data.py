@@ -84,7 +84,8 @@ def add_bus_categories(
     the line id; null for other lines.
 
     bus_period: when the line runs. The sidebar hides both values by
-    default, and badges night lines "bus de nuit".
+    default, and lists the Bus lines by it ("Bus de jour", "Bus de
+    soirée", "Bus de nuit").
 
     - "evening": shortname_line "Soir" (e.g. "Soir Poissy", "Soirée
       Pontault-Combault Roissy-en-Brie", mostly on-demand transport). Their
