@@ -48,14 +48,17 @@ Et ouvrir http://localhost:8123
 
 Données fournies par [Île-de-France Mobilités](https://data.iledefrance-mobilites.fr) en open data ([licences](https://data.iledefrance-mobilites.fr/pages/licences/)):
 
-- [Tracés des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/traces-des-lignes-de-transport-en-commun-idfm/information/) (ODbL)
-- [Arrêts des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/information) (ODbL)
-- [Accessibilité en gare](https://data.iledefrance-mobilites.fr/explore/dataset/accessibilite-en-gare/information/) (Licence Ouverte)
-- [Accessibilité des arrêts bus](https://data.iledefrance-mobilites.fr/explore/dataset/sdap-arrets-associes/information/) (ODbL)
-- Entrées des gares et stations de métro (Licence Ouverte) :
-  - [Entrées des gares et stations de métro](https://data.iledefrance-mobilites.fr/explore/dataset/acces/information/)
-  - [Rattachement des entrées à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations-acces/information/)
-  - [Rattachement des quais et arrêts à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations/information/)
+- Données géographiques :
+  - [Tracés des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/traces-des-lignes-de-transport-en-commun-idfm/information/) (ODbL)
+  - [Arrêts des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/information) (ODbL)
+  - [Entrées des gares et stations de métro](https://data.iledefrance-mobilites.fr/explore/dataset/acces/information/) (Licence Ouverte)
+- Description des lignes et des gares :
+  - [Référentiel des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/referentiel-des-lignes/information/) (ODbL)
+  - [Rattachement des entrées à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations-acces/information/) (Licence Ouverte)
+  - [Rattachement des quais et arrêts à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations/information/) (Licence Ouverte)
+- Données d'accessibilité :
+  - [Accessibilité des arrêts bus](https://data.iledefrance-mobilites.fr/explore/dataset/sdap-arrets-associes/information/) (ODbL)
+  - [Accessibilité en gare](https://data.iledefrance-mobilites.fr/explore/dataset/accessibilite-en-gare/information/) (Licence Ouverte)
 
 ## Licence
 

@@ -443,6 +443,15 @@ summary {
   overflow-y: auto;
 }
 
+/* A box at the top of an open list, above the options (the Bus list's
+   night-bus box, sidebar.js). */
+.dropdown-toggle {
+  padding: 4px 6px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.9em;
+}
+
 .option {
   display: block;
   width: 100%;

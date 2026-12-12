@@ -31,6 +31,7 @@ from prepare_data import (
     RAW_ACCESSIBILITY_TRAIN,
     RAW_ENTRANCE_RELATIONS,
     RAW_ENTRANCES,
+    RAW_LINE_REFERENCE,
     RAW_STOP_RELATIONS,
     RAW_STOPS,
     STOP_AREA_PREFIX,
@@ -49,6 +50,7 @@ DATA_AVAILABLE = all(
         RAW_ENTRANCES,
         RAW_ENTRANCE_RELATIONS,
         RAW_STOP_RELATIONS,
+        RAW_LINE_REFERENCE,
     )
 )
 skip_if_no_data = pytest.mark.skipif(
@@ -153,6 +155,7 @@ def test_train_accessibility_required_columns(df_accessibility_train):
         (RAW_ENTRANCES, {"accid", "accisentry", "accxespg2154", "accyespg2154"}),
         (RAW_ENTRANCE_RELATIONS, {"accid", "zdaid"}),
         (RAW_STOP_RELATIONS, {"arrid", "zdaid"}),
+        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode"}),
     ],
     ids=lambda v: v.name if hasattr(v, "name") else "",
 )
@@ -570,4 +573,56 @@ def test_no_stop_mixes_accessible_and_inaccessible(processed_stops):
         warnings.warn(
             f"Stop mixing accessible and inaccessible lines: {len(both)} stop(s), "
             f"e.g. stop_id={both.index[0]!r}"
+        )
+
+
+@skip_if_no_processed
+def test_processed_bus_periods(processed_lines):
+    """add_bus_period joins referentiel-des-lignes on the line id: checks
+    known lines on real data, so a broken
+    join or a renamed sub-mode shows up instead of night buses silently
+    reappearing in the default view."""
+    bus = processed_lines[processed_lines["mode"] == "Bus"]
+
+    def periods(name):
+        return set(bus.loc[bus["route_long_name"] == name, "bus_period"].fillna("day"))
+
+    expected = {
+        "N01": "night", "N122": "night",
+        "4251": "night",  # nightBus, though its name doesn't say it
+        "Soir Poissy": "evening",
+        "Soir Sannois": "evening",  # nightBus, but its name says "Soir"
+        "N1": "day",  # ADP shuttle between CDG terminals
+    }
+    for name, period in expected.items():
+        assert periods(name) == {period}, f"{name} should be {period}"
+    night = (bus["bus_period"] == "night").sum()
+    assert night >= 40, f"Only {night} night bus lines — check the join with referentiel-des-lignes"
+
+
+@skip_if_no_data
+@skip_if_no_processed
+def test_no_unclassified_evening_or_night_bus(processed_lines):
+    """add_bus_period reads IDFM codes, not wording. Warns (doesn't fail — the
+    CI workflow turns this into a GitHub issue) if a bus line on the map
+    mentions the evening or night in its name, notice title or group name
+    ("shortname_groupoflines") yet gets no bus_period: a new wording to
+    cover. On-demand lines are left out (e.g. "TàD Bassin Chellois - Matin
+    et Soir", which also runs in the morning): they are a category of their
+    own.
+    """
+    text_columns = ["name_line", "notice_title", "shortname_groupoflines"]
+    reference = pd.read_csv(
+        RAW_LINE_REFERENCE, sep=";", usecols=["id_line", "transportsubmode", *text_columns]
+    )
+    text = reference[text_columns].fillna("").agg(" ".join, axis=1)
+    mentions = text.str.contains(r"\b(?:soir|soirée|nuit|noctilien)\b", case=False)
+    on_demand = reference["transportsubmode"] == "demandAndResponseBus"
+    suspect_ids = "IDFM:" + reference.loc[mentions & ~on_demand, "id_line"]
+    bus = processed_lines[processed_lines["mode"] == "Bus"]
+    unclassified = bus[bus["route_id"].isin(suspect_ids) & bus["bus_period"].isna()]
+    if not unclassified.empty:
+        warnings.warn(
+            f"Unclassified evening or night bus: {len(unclassified)} line(s), "
+            f"e.g. {unclassified['route_long_name'].iloc[0]!r} — review add_bus_period"
         )

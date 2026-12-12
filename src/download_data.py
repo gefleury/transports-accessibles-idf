@@ -34,6 +34,13 @@ DATASETS = [
         "csv",
         DATA_DIR / "accessibilite-en-gare.csv",
     ),
+    # Line reference: tells night buses (transportsubmode "nightBus", e.g.
+    # 4251, not named N…) and evening buses (shortname_line "Soir").
+    (
+        "referentiel-des-lignes",
+        "csv",
+        DATA_DIR / "referentiel-des-lignes.csv",
+    ),
     # Station entrances ("accès"), their stop area ("zone d'arrêt"), and each
     # stop point's stop area: used to point Street View links at an entrance
     # rather than at the platforms.

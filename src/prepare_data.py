@@ -21,6 +21,7 @@ RAW_ACCESSIBILITY_TRAIN = Path("data/accessibilite-en-gare.csv")
 RAW_ENTRANCES = Path("data/acces.csv")
 RAW_ENTRANCE_RELATIONS = Path("data/relations-acces.csv")
 RAW_STOP_RELATIONS = Path("data/relations.csv")
+RAW_LINE_REFERENCE = Path("data/referentiel-des-lignes.csv")
 OUT_DIR = Path("data/processed")
 
 OUT_LINES = OUT_DIR / "lines.geojson"
@@ -74,6 +75,38 @@ def prepare_lines(
         .assign(mode=lambda df: map_mode(df["mode"]))
     )
     return out_gdf
+
+
+def add_bus_period(
+    lines: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
+) -> gpd.GeoDataFrame:
+    """Add bus_period: whether each bus line runs at night ("night"), in the
+    evening ("evening"), or else (null). The sidebar hides both by default,
+    and labels night lines "(bus de nuit)".
+
+    Both come from referentiel-des-lignes, joined on the line id:
+
+    - "evening": shortname_line "Soir" (e.g. "Soir Poissy", "Soirée
+      Pontault-Combault Roissy-en-Brie", mostly on-demand transport). Their
+      name says it, so this comes first, even for the 6 such lines IDFM
+      marks "nightBus" (e.g. "Soir Sannois").
+    - "night": transportsubmode "nightBus". Covers the Noctilien lines
+      (N01…N162) and lines whose name doesn't say it (e.g. 4251), and
+      leaves out ADP's N1 and N2, shuttles between the CDG terminals. The
+      network name can't be used: it is the local network (e.g. "Seine
+      Orly"), not "Noctilien".
+    """
+    reference = df_line_reference.assign(route_id="IDFM:" + df_line_reference["id_line"])
+    columns = ["shortname_line", "transportsubmode"]
+    enriched = lines.merge(reference[["route_id", *columns]], on="route_id", how="left")
+    is_bus = enriched["mode"] == "Bus"
+    evening = is_bus & (enriched["shortname_line"] == "Soir")
+    night = is_bus & (enriched["transportsubmode"] == "nightBus") & ~evening
+    enriched["bus_period"] = None
+    enriched.loc[night, "bus_period"] = "night"
+    enriched.loc[evening, "bus_period"] = "evening"
+    enriched = enriched.drop(columns=columns)
+    return gpd.GeoDataFrame(enriched, geometry="geometry", crs=lines.crs)
 
 
 def prepare_stops(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -599,6 +632,15 @@ def main():
     df_entrances = pd.read_csv(RAW_ENTRANCES, sep=";")
     df_entrance_relations = pd.read_csv(RAW_ENTRANCE_RELATIONS, sep=";")
     df_stop_relations = pd.read_csv(RAW_STOP_RELATIONS, sep=";", usecols=["zdaid", "arrid"])
+    df_line_reference = pd.read_csv(
+        RAW_LINE_REFERENCE, sep=";", usecols=["id_line", "shortname_line", "transportsubmode"]
+    )
+
+    # Lines first: the stops are joined to them, and their stop counts
+    # (join_line_accessibility) come last, once the stops are done.
+    print("Preparing lines...")
+    lines = prepare_lines(gdf_lines, gdf_stops)
+    lines = add_bus_period(lines, df_line_reference)
 
     print("Preparing stops...")
     accessibility_bus = prepare_accessibility_bus(df_accessibility_bus, gdf_stops)
@@ -608,7 +650,6 @@ def main():
     accessibility_airport_shuttle = prepare_accessibility_airport_shuttle(gdf_stops)
     accessibility_cableway = prepare_accessibility_cableway(gdf_stops)
     accessibility_funicular = prepare_accessibility_funicular(gdf_stops)
-    lines = prepare_lines(gdf_lines, gdf_stops)
     stops = prepare_stops(gdf_stops)
     stops = join_stops_to_lines(lines, stops)
     # These 7 accessibility tables each cover a disjoint mode (accessibility_bus only mode
@@ -632,7 +673,7 @@ def main():
     stops.to_file(OUT_STOPS, driver="GeoJSON")
     print(f"  Written {len(stops)} stops → {OUT_STOPS}")
 
-    print("Preparing lines...")
+    print("Counting each line's stops by accessibility...")
     lines = join_line_accessibility(lines, stops)
     lines.to_file(OUT_LINES, driver="GeoJSON")
     print(f"  Written {len(lines)} lines → {OUT_LINES}")

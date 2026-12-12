@@ -65,6 +65,10 @@ const modeState = Object.fromEntries(Object.keys(MODE_COLORS).map(mode => [
   mode,
   { on: MODE_DEFAULT_ON.has(mode), lines: new Set() },
 ]));
+// Night and evening buses (lines.json's bus_period) are left out unless
+// the box at the top of the Bus list is ticked: they mostly double
+// daytime routes.
+let includeNightBuses = false;
 
 const selectedAccess = () => Object.keys(accessState).filter(k => accessState[k]);
 
@@ -84,7 +88,8 @@ function lineServesCities(line, access, cities = selectedCities) {
 }
 
 function lineMatchesFilters(line, access) {
-  return lineMatchesAccess(line, access) && lineServesCities(line, access);
+  return (includeNightBuses || !line.bus_period)
+    && lineMatchesAccess(line, access) && lineServesCities(line, access);
 }
 
 // Line options offered in a mode's list: filtered by accessibility and
@@ -182,10 +187,12 @@ document.addEventListener("keydown", e => {
 // before Cormeilles-en-Parisis). Values are shown as labelOf(value). The list
 // stays open after a pick, to pick several values seen in it, or closes
 // with closeOnPick, for values searched one at a time (cities). A
-// separator (HTML), if any, is shown between tags.
+// separator (HTML), if any, is shown between tags. A header element, if
+// any, sits at the top of the open list (the Bus list's night-bus box);
+// open: true opens the list at once, when it's rebuilt from inside it.
 function makeMultiSelect(container, values, selectionSet, onChange,
                          { placeholder, labelOf = value => value, wordStart = false,
-                           closeOnPick = false, separator = null }) {
+                           closeOnPick = false, separator = null, header = null, open = false }) {
   const folded = new Map(values.map(value => [value, foldForSearch(labelOf(value))]));
   const matches = wordStart ? startsAWord : (text, query) => text.includes(query);
 
@@ -200,6 +207,7 @@ function makeMultiSelect(container, values, selectionSet, onChange,
   const box = dropdown.querySelector(".multiselect-box");
   const tags = box.querySelector(".tags");
   const list = dropdown.querySelector(".options");
+  if (header) list.before(header);
 
   let input = null;
   const empty = document.createElement("span");  // click-only lists' placeholder
@@ -340,6 +348,7 @@ function makeMultiSelect(container, values, selectionSet, onChange,
   }
 
   showTags();
+  if (open) setOpen(true);
 }
 
 // ── Filter panel ─────────────────────────────────────────────────────────────
@@ -483,17 +492,53 @@ function syncModeRow(mode) {
 }
 
 // Rebuild the line list of one mode, pruning selections to the currently
-// available options — like Streamlit multiselects.
-function rebuildModeOptions(mode) {
+// available options — like Streamlit multiselects. Night lines are labelled
+// "(bus de nuit)": their name rarely says it (N12, 4251); evening lines'
+// names do ("Soir …").
+function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   const st = modeState[mode];
-  const names = [...new Set(availableLines(mode).map(l => l.route_long_name))]
-    .sort(collator.compare);
+  const lines = availableLines(mode);
+  const names = [...new Set(lines.map(l => l.route_long_name))].sort(collator.compare);
   for (const name of st.lines) if (!names.includes(name)) st.lines.delete(name);
-  makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters,
-    { placeholder: "Filtrer par ligne (toutes par défaut)" });
-  modeUI[mode].row.classList.toggle("empty", names.length === 0);
-  modeUI[mode].box.disabled = names.length === 0;
+  const night = new Set(lines.filter(l => l.bus_period === "night").map(l => l.route_long_name));
+  const offerNightBuses = mode === "Bus" && nightBusesAvailable();
+  makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
+    placeholder: "Filtrer par ligne (toutes par défaut)",
+    labelOf: name => (night.has(name) ? `${name} (bus de nuit)` : name),
+    header: offerNightBuses ? nightBusOption() : null,
+    open: keepOpen,
+  });
+  const empty = names.length === 0 && !offerNightBuses;
+  modeUI[mode].row.classList.toggle("empty", empty);
+  modeUI[mode].box.disabled = empty;
   syncModeRow(mode);
+}
+
+// Whether a night or evening bus passes the accessibility and city filters
+// (none in Ablis, say): the box including them is offered only then.
+function nightBusesAvailable() {
+  const access = selectedAccess();
+  return LINES.some(l => l.mode === "Bus" && l.bus_period
+    && lineMatchesAccess(l, access) && lineServesCities(l, access));
+}
+
+// At the top of the open Bus list, out of the way until lines are chosen:
+// the box including night and evening buses. Ticking it rebuilds the list,
+// kept open with the box still focused.
+function nightBusOption() {
+  const label = document.createElement("label");
+  label.className = "dropdown-toggle";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = includeNightBuses;
+  box.addEventListener("change", () => {
+    includeNightBuses = box.checked;
+    rebuildModeOptions("Bus", { keepOpen: true });
+    applyFilters();
+    modeUI["Bus"].linesDiv.querySelector(".dropdown-toggle input").focus();
+  });
+  label.append(box, "Inclure les bus de nuit et de soirée");  // flex: gap spaces them
+  return label;
 }
 
 // Every mode's line list follows the accessibility and city filters.
@@ -514,6 +559,7 @@ function resetModes() {
 function filtersAtDefault() {
   return Object.entries(ACCESS_DEFAULT).every(([key, on]) => accessState[key] === on)
     && selectedCities.size === 0
+    && !includeNightBuses
     && Object.entries(modeState).every(([mode, st]) =>
       st.on === MODE_DEFAULT_ON.has(mode) && st.lines.size === 0);
 }
@@ -531,6 +577,7 @@ function resetFilters() {
   selectedCities.clear();
   cityFilterActive = false;
   buildCityFilter();
+  includeNightBuses = false;
   resetModes();
   rebuildAllModeOptions();
   applyFilters();
