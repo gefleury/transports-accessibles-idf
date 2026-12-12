@@ -290,8 +290,21 @@ def test_porte_des_lilas_line_11_is_accessible(gdf_stops, metro_accessibility):
 
 
 @skip_if_no_data
+def test_line_4_southern_stations_are_partial(gdf_stops, metro_accessibility):
+    """The three line 4 stations are matched by name: fails if IDFM renames
+    one, which would otherwise silently fall back to "false"."""
+    line_4 = gdf_stops[(gdf_stops["mode"] == "Metro") & (gdf_stops["route_long_name"] == "4")]
+    merged = line_4[["stop_id", "stop_name"]].merge(
+        metro_accessibility[metro_accessibility["route_long_name"] == "4"], on="stop_id"
+    )
+    partial = merged[merged["ArRAccessibility"] == "partial"]
+    assert set(partial["stop_name"]) == {"Mairie de Montrouge", "Barbara", "Bagneux - Lucie Aubrac"}
+    assert (partial["access_detail"] == "lift").all()
+
+
+@skip_if_no_data
 def test_metro_output_values_are_valid(metro_accessibility):
-    valid = {"true", "false"}
+    valid = {"true", "partial", "false"}
     unexpected = set(metro_accessibility["ArRAccessibility"].unique()) - valid
     assert not unexpected, f"Unexpected ArRAccessibility values in metro output: {unexpected}"
 
@@ -548,13 +561,13 @@ def test_processed_chatelet_rer_statuses_per_line(processed_stops):
 
 
 @skip_if_no_processed
-def test_processed_access_detail_only_on_partial_trains(processed_stops):
-    """access_detail is set exactly on partial train/RER stops: every such
-    stop can say how to board, and no other stop claims a way to."""
+def test_processed_partial_trains_have_access_detail(processed_stops):
+    """Every partial train/RER stop says how to board (access_detail), so
+    the popup never shows "partly accessible" without explaining how."""
     is_train = processed_stops["mode"].isin(["RER", "Transilien", "TER"])
     is_partial = processed_stops["ArRAccessibility"] == "partial"
-    has_detail = processed_stops["access_detail"].notna()
-    assert (has_detail == (is_train & is_partial)).all()
+    missing = processed_stops[is_train & is_partial & processed_stops["access_detail"].isna()]
+    assert missing.empty, f"Partial train stops without access_detail: {sorted(set(missing['stop_name']))}"
 
 
 @skip_if_no_processed

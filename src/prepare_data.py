@@ -210,6 +210,9 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
     - Line 14 (≥ 14): all stops accessible ("true").
     - Line 11: a fixed set of newly-built stations are accessible ("true"),
       the rest are not ("false").
+    - Line 4: the three southern stations opened in 2013 and 2022 are
+      "partial" with access_detail "lift": lifts reach the platform ("quai"),
+      but boarding the train isn't guaranteed; a station agent may help.
     - All other metro lines: "false".
     Returns one row per (stop_id, route_long_name) pair, so a stop shared
     between line 11 and line 14 gets the correct status for each line.
@@ -225,6 +228,11 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
         "Coteaux Beauclair",
         "Rosny-Bois-Perrier",
     }
+    line_4_partial = {
+        "Mairie de Montrouge",
+        "Barbara",
+        "Bagneux - Lucie Aubrac",
+    }
 
     def get_status(row) -> str:
         line = row["route_long_name"]
@@ -235,6 +243,8 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
             pass
         if line == "11" and row["stop_name"] in line_11_accessible:
             return "true"
+        if line == "4" and row["stop_name"] in line_4_partial:
+            return "partial"
         return "false"
 
     out = (
@@ -242,9 +252,13 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
             ["stop_id", "route_long_name", "stop_name", "id"]
         ]
         .drop_duplicates(subset=["stop_id", "route_long_name"])
-        .assign(ArRAccessibility=lambda df: df.apply(get_status, axis=1))
+        .assign(
+            ArRAccessibility=lambda df: df.apply(get_status, axis=1),
+            # Only line 4's partial stations so far, all boarded the same way.
+            access_detail=lambda df: df["ArRAccessibility"].map({"partial": "lift"}),
+        )
         .rename(columns={"id": "route_id"})[
-            ["stop_id", "route_id", "route_long_name", "ArRAccessibility"]
+            ["stop_id", "route_id", "route_long_name", "ArRAccessibility", "access_detail"]
         ]
         .reset_index(drop=True)
     )
@@ -471,7 +485,7 @@ def join_accessibility(
     of modes, so no key collision happens today and nothing is dropped here -
     this is a safety net, not an active conflict-resolution path.
     Stops with no match get "unknown" in ArRAccessibility.
-    access_detail (train tables only) is carried along, null elsewhere.
+    access_detail (train and metro tables only) is carried along, null elsewhere.
     """
     combined = pd.concat(accessibility_dfs, ignore_index=True)
     combined = combined.drop_duplicates(subset=["stop_id", "route_id"], keep="last")

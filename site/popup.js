@@ -167,9 +167,9 @@ const STREETVIEW_AMBIGUOUS_ICON = `<span class="streetview-link is-disabled" ari
     <path d="M2.5 2.5l19 19" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" /></svg></span>`;
 const STREETVIEW_AMBIGUOUS_NOTE = '<span class="streetview-hint">Zoomez</span>';
 
-// How a partial train/RER station can be boarded (access_detail, see
-// prepare_accessibility_train): shown under its badge, while the filter and
-// the map keep a single "partial".
+// How a partial train/RER or metro station can be boarded (access_detail, see
+// prepare_accessibility_train and prepare_accessibility_metro): shown under
+// its badge, while the filter and the map keep a single "partial".
 // Each line kept under ~40 characters: the popup is ~75% of a phone's width.
 const ASSIST_EN_GARE = '<a class="access-detail-link"'
   + ' href="https://www.garesetconnexions.sncf/fr/service-client/service-assistance-gare-PMR"'
@@ -178,6 +178,8 @@ const ACCESS_DETAILS = {
   "reservation": `Sur réservation (${ASSIST_EN_GARE})<br>`
     + "Sinon, assistance possible mais non garantie",
   "agent": "Sur demande auprès d'un agent en station",
+  "lift": "Ascenseurs jusqu'au quai mais accès au train non garanti<br>"
+    + "Aide possible auprès d'un agent en station, sans garantie",
 };
 
 function accessDetailsHtml(details) {
