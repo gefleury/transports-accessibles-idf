@@ -185,6 +185,18 @@ function accessDetailsHtml(details) {
     `<br><span class="access-detail" data-access-detail="${d}">${ACCESS_DETAILS[d]}</span>`).join("");
 }
 
+// A line's mode as the popups name it: a bus line's kind is told, e.g. "Bus
+// de nuit" for N31 or 4251 (lines.json's bus_period and bus_service, which
+// the tiles don't carry).
+function modeName(mode, routeId) {
+  if (mode !== "Bus") return mode;
+  const line = LINES.find(l => l.route_id === routeId);
+  if (!line) return mode;
+  if (line.bus_service === "airport") return "Bus aéroport";
+  const period = { evening: " de soirée", night: " de nuit" }[line.bus_period] ?? "";
+  return `Bus${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
+}
+
 function lineRowHtml(line) {
   // Fixed order (accessible first), whichever platform was found first.
   const badges = Object.keys(ACCESS_LABELS)
@@ -196,7 +208,7 @@ function lineRowHtml(line) {
   const splitBy = ["TER", "Transilien"].includes(line.mode) ? "le quai" : "le sens";
   const note = line.statuses.size > 1 ? `<br><i class="status-note">(selon ${splitBy})</i>` : "";
   return `<div data-line="${line.mode} ${line.route_long_name}">`
-    + `${line.mode}, Ligne ${line.route_long_name}<br>${badges}${note}</div>`;
+    + `${modeName(line.mode, line.id)}, Ligne ${line.route_long_name}<br>${badges}${note}</div>`;
 }
 
 // One row per line serving the stop, instead of showing only whichever
@@ -220,7 +232,7 @@ function stopPopupHtml(stopFeatures, point) {
 
 function linePopupHtml(lineFeature) {
   const p = lineFeature.properties;
-  return `<b>Ligne ${p.route_long_name}</b><br>${p.mode} (${p.operatorname})`;
+  return `<b>Ligne ${p.route_long_name}</b><br>${modeName(p.mode, p.route_id)} (${p.operatorname})`;
 }
 
 // ── Popup, selection, mouse and touch ───────────────────────────────────────
