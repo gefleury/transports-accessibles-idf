@@ -32,6 +32,7 @@ from prepare_data import (
     RAW_ENTRANCE_RELATIONS,
     RAW_ENTRANCES,
     RAW_LINE_REFERENCE,
+    RAW_STATIONS,
     RAW_STOP_RELATIONS,
     RAW_STOPS,
     STOP_AREA_PREFIX,
@@ -51,6 +52,7 @@ DATA_AVAILABLE = all(
         RAW_ENTRANCE_RELATIONS,
         RAW_STOP_RELATIONS,
         RAW_LINE_REFERENCE,
+        RAW_STATIONS,
     )
 )
 skip_if_no_data = pytest.mark.skipif(
@@ -155,7 +157,8 @@ def test_train_accessibility_required_columns(df_accessibility_train):
         (RAW_ENTRANCES, {"accid", "accisentry", "accxespg2154", "accyespg2154"}),
         (RAW_ENTRANCE_RELATIONS, {"accid", "zdaid"}),
         (RAW_STOP_RELATIONS, {"arrid", "zdaid"}),
-        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode"}),
+        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode", "operatorname"}),
+        (RAW_STATIONS, {"id_ref_zda", "idrefligc", "exploitant"}),
     ],
     ids=lambda v: v.name if hasattr(v, "name") else "",
 )
@@ -481,6 +484,35 @@ def test_processed_stations_have_streetview_entrance(processed_stops, mode):
 
 
 @skip_if_no_processed
+@pytest.mark.parametrize(
+    "mode, line, stop_name, expected",
+    [
+        ("RER", "B", "Bourg-la-Reine", "RATP"),
+        ("RER", "B", "Aulnay-sous-Bois", "SNCF"),
+        ("RER", "B", "Saint-Michel Notre-Dame", "RATP"),
+        ("RER", "C", "Saint-Michel Notre-Dame", "SNCF"),
+        ("RER", "A", "La Défense", "RATP"),
+        ("Transilien", "L", "La Défense", "SNCF"),
+        ("RER", "A", "Cergy le Haut", "SNCF"),
+        ("Métro", "8", "Invalides", "RATP"),
+    ],
+)
+def test_processed_station_operator(processed_stops, mode, line, stop_name, expected):
+    """Stations are run by RATP or SNCF per line, whatever the line's
+    operator (RER A and B are listed as SNCF), and lines sharing a station
+    can differ. A wrong or null value means the join in add_station_operator
+    broke (e.g. IDFM changed an id format in emplacement-des-gares-idf.csv).
+    """
+    stop = processed_stops[
+        (processed_stops["mode"] == mode)
+        & (processed_stops["route_short_name"] == line)
+        & (processed_stops["stop_name"] == stop_name)
+    ]
+    assert not stop.empty, f"{mode} {line} {stop_name} not found"
+    assert set(stop["station_operator"]) == {expected}
+
+
+@skip_if_no_processed
 def test_processed_ter_termini_show_their_station_only(processed_stops):
     """Paris termini TER platforms ("Paris Montparnasse", unrated) are named
     differently from their station ("Gare Montparnasse", rated): only the station
@@ -587,6 +619,15 @@ def test_no_stop_mixes_accessible_and_inaccessible(processed_stops):
             f"Stop mixing accessible and inaccessible lines: {len(both)} stop(s), "
             f"e.g. stop_id={both.index[0]!r}"
         )
+
+
+@skip_if_no_processed
+def test_processed_operator_comes_from_reference(processed_lines):
+    """Bus 80's traces still say "RATP"; referentiel-des-lignes says "RATP
+    Cap Rive Droite". The old value back means the join in
+    prepare_lines broke (e.g. IDFM changed the line id format)."""
+    bus_80 = processed_lines[processed_lines["route_id"] == "IDFM:C01112"]
+    assert set(bus_80["operatorname"]) == {"RATP Cap Rive Droite"}
 
 
 @skip_if_no_processed

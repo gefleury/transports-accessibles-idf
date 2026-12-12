@@ -59,6 +59,13 @@ DATASETS = [
         "csv",
         DATA_DIR / "relations.csv",
     ),
+    # Stations per line, with who runs them ("exploitant"): station_operator
+    # in prepare_data.py.
+    (
+        "emplacement-des-gares-idf",
+        "csv",
+        DATA_DIR / "emplacement-des-gares-idf.csv",
+    ),
 ]
 
 

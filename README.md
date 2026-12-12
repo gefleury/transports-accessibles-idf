@@ -56,6 +56,7 @@ Données fournies par [Île-de-France Mobilités](https://data.iledefrance-mobil
   - [Référentiel des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/referentiel-des-lignes/information/) (ODbL)
   - [Rattachement des entrées à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations-acces/information/) (Licence Ouverte)
   - [Rattachement des quais et arrêts à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations/information/) (Licence Ouverte)
+  - [Gares et stations du réseau ferré par ligne](https://data.iledefrance-mobilites.fr/explore/dataset/emplacement-des-gares-idf/information/) (Licence Ouverte)
 - Données d'accessibilité :
   - [Accessibilité des arrêts bus](https://data.iledefrance-mobilites.fr/explore/dataset/sdap-arrets-associes/information/) (ODbL)
   - [Accessibilité en gare](https://data.iledefrance-mobilites.fr/explore/dataset/accessibilite-en-gare/information/) (Licence Ouverte)

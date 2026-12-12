@@ -22,6 +22,7 @@ RAW_ENTRANCES = Path("data/acces.csv")
 RAW_ENTRANCE_RELATIONS = Path("data/relations-acces.csv")
 RAW_STOP_RELATIONS = Path("data/relations.csv")
 RAW_LINE_REFERENCE = Path("data/referentiel-des-lignes.csv")
+RAW_STATIONS = Path("data/emplacement-des-gares-idf.csv")
 OUT_DIR = Path("data/processed")
 
 OUT_LINES = OUT_DIR / "lines.geojson"
@@ -44,9 +45,22 @@ def map_mode(series: pd.Series) -> pd.Series:
 
 
 def prepare_lines(
-    gdf_lines: gpd.GeoDataFrame, gdf_stops: gpd.GeoDataFrame
+    gdf_lines: gpd.GeoDataFrame, gdf_stops: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
 ) -> gpd.GeoDataFrame:
+    """Build the lines table from the line traces (one row per line).
+
+    - Keeps the columns used downstream.
+    - operatorname: taken from referentiel-des-lignes, joined on the line
+      id. The traces' own value is out of date for some lines (e.g. Paris
+      buses 64 and 80 still say "RATP" instead of "RATP Cap Rive Gauche" and
+      "RATP Cap Rive Droite"), so it is only kept for lines missing from the
+      reference.
+    - Drops SNCF bus lines: all replacement lines.
+    - route_color: adds the missing "#" prefix.
+    - mode: taken from the stops (one per line), normalised by map_mode.
+    """
     mode_per_route = gdf_stops[["id", "mode"]].drop_duplicates("id")
+    operator = df_line_reference.set_index("IDFM:" + df_line_reference["id_line"])["operatorname"]
     out_gdf = (
         gdf_lines[
             [
@@ -61,7 +75,11 @@ def prepare_lines(
             ]
         ]
         .copy()
-        # Drop SNCF-operated bus lines (are they errors in the input data?)
+        .assign(
+            operatorname=lambda df: df["route_id"].map(operator).fillna(df["operatorname"])
+        )
+        # Drop SNCF bus lines: all replacement lines (type REPLACEMENT_LINE_TYPE
+        # in referentiel-des-lignes), not shown on the map
         .loc[lambda df: ~((df["route_type"] == "Bus") & (df["operatorname"] == "SNCF"))]
         # Normalise route_color: source has no '#' prefix
         .assign(
@@ -613,6 +631,40 @@ def add_streetview_coordinates(
     return stops.join(coordinates, on="stop_id")
 
 
+STATION_MODES = ["Métro", "RER", "Transilien", "TER"]
+
+
+def add_station_operator(
+    stops: gpd.GeoDataFrame,
+    df_stations: pd.DataFrame,
+    df_stop_relations: pd.DataFrame,
+) -> gpd.GeoDataFrame:
+    """Add station_operator: who runs the stop's station ("gare") for its
+    line, e.g. "RATP" or "SNCF"; null for other modes.
+
+    The line's operator doesn't tell: RER A and B are listed as "SNCF" +
+    RATP, but their stations are split (RER B: RATP south of Gare du Nord,
+    SNCF from Gare du Nord northwards), and in an interchange station each
+    line has its own operator (Saint-Michel Notre-Dame: RER B RATP, RER C
+    SNCF). emplacement-des-gares-idf.csv gives it per (stop area, line):
+    exploitant, joined on id_ref_zda and idrefligc.
+
+    Rail modes only (STATION_MODES): tram, cable car and airport shuttle
+    stops are not stations, and the file's tram values are out of date (e.g.
+    TRANSKEO, replaced by STRETTO in 2025).
+    """
+    operators = df_stations.assign(
+        id="IDFM:" + df_stations["idrefligc"], zdaid=df_stations["id_ref_zda"]
+    ).drop_duplicates(["id", "zdaid"]).set_index(["id", "zdaid"])["exploitant"]
+    keys = pd.MultiIndex.from_arrays([stops["id"], stop_area_ids(stops, df_stop_relations)])
+    station_operator = operators.reindex(keys).to_numpy()
+    return stops.assign(
+        station_operator=pd.Series(station_operator, index=stops.index).where(
+            stops["mode"].isin(STATION_MODES)
+        )
+    )
+
+
 def join_line_accessibility(
     lines: gpd.GeoDataFrame,
     stops: gpd.GeoDataFrame,
@@ -659,14 +711,19 @@ def main():
     df_entrances = pd.read_csv(RAW_ENTRANCES, sep=";")
     df_entrance_relations = pd.read_csv(RAW_ENTRANCE_RELATIONS, sep=";")
     df_stop_relations = pd.read_csv(RAW_STOP_RELATIONS, sep=";", usecols=["zdaid", "arrid"])
+    df_stations = pd.read_csv(
+        RAW_STATIONS, sep=";", usecols=["id_ref_zda", "idrefligc", "exploitant"]
+    )
     df_line_reference = pd.read_csv(
-        RAW_LINE_REFERENCE, sep=";", usecols=["id_line", "shortname_line", "transportsubmode"]
+        RAW_LINE_REFERENCE,
+        sep=";",
+        usecols=["id_line", "shortname_line", "transportsubmode", "operatorname"],
     )
 
     # Lines first: the stops are joined to them, and their stop counts
     # (join_line_accessibility) come last, once the stops are done.
     print("Preparing lines...")
-    lines = prepare_lines(gdf_lines, gdf_stops)
+    lines = prepare_lines(gdf_lines, gdf_stops, df_line_reference)
     lines = add_bus_categories(lines, df_line_reference)
 
     print("Preparing stops...")
@@ -697,6 +754,7 @@ def main():
     )
     stops = drop_unrated_ter_platforms(stops)
     stops = add_streetview_coordinates(stops, df_entrances, df_entrance_relations, df_stop_relations)
+    stops = add_station_operator(stops, df_stations, df_stop_relations)
     stops.to_file(OUT_STOPS, driver="GeoJSON")
     print(f"  Written {len(stops)} stops → {OUT_STOPS}")
 
