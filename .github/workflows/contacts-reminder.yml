@@ -37,7 +37,7 @@ jobs:
               for contact in group["accessibility"] + group["general"]:
                   lines.append(f"- [ ] {name}: {contact['label']}: {contact['value']}")
           lines += ["", "## Operators' social networks"]
-          for name, accounts in contacts["social"].items():
+          for name, accounts in [*contacts["social"].items(), ("Every line (IDFM)", contacts["fallback"]["social"])]:
               lines += [f"- [ ] {name}: {account['network']}: {account['url']}" for account in accounts]
           lines += ["", "## Lines' social networks"]
           line_names = defaultdict(list)  # one account can serve several lines

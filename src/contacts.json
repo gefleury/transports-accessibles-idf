@@ -5,19 +5,19 @@
       "accessibility": [
         {
           "kind": "form",
-          "label": "Formulaire de signalement d'un problème d'accessibilité (RATP)",
+          "label": "Formulaire de signalement d'un problème d'accessibilité",
           "value": "https://centrederelationclientsratp.typeform.com/to/YE0JRWcR?typeform-source=www.ratp.fr"
         },
         {
           "kind": "email",
-          "label": "Mission Accessibilité de la RATP",
+          "label": "Mission Accessibilité",
           "value": "mission.accessibilite@ratp.fr"
         }
       ],
       "general": [
         {
           "kind": "phone",
-          "label": "Service client RATP",
+          "label": "Service client",
           "value": "3424"
         }
       ]
@@ -26,19 +26,21 @@
       "accessibility": [
         {
           "kind": "phone",
-          "label": "Ligne d'Urgence Accessibilité de SNCF Gares & Connexions, pour un problème le jour du voyage (24h sur 24, 7j/7)",
-          "value": "09 72 72 00 65"
+          "label": "Ligne d'Urgence Accessibilité de Gares & Connexions",
+          "value": "09 72 72 00 65",
+          "note": "Pour un problème le jour du voyage, 24h sur 24, 7j/7"
         },
         {
           "kind": "form",
-          "label": "Formulaire de contact SNCF Gares & Connexions (choisir « Concerne la gare, ses services et ses commerces », puis « Assistance aux personnes en situation de handicap et personnes à mobilité réduite »)",
-          "value": "https://www.garesetconnexions.sncf/fr/contacts?typology=96803"
+          "label": "Formulaire de contact de Gares & Connexions",
+          "value": "https://www.garesetconnexions.sncf/fr/contacts?typology=96803",
+          "note": "Choisir « Concerne la gare, ses services et ses commerces », puis « Assistance aux personnes en situation de handicap et personnes à mobilité réduite »"
         }
       ],
       "general": [
         {
           "kind": "form",
-          "label": "Nous contacter (Transilien)",
+          "label": "Formulaire de contact de Transilien",
           "value": "https://www.transilien.com/fr/nous-contacter"
         }
       ]
@@ -48,35 +50,35 @@
     "accessibility": [
       {
         "kind": "phone",
-        "label": "Infomobi, service d'aide aux déplacements des personnes à mobilité réduite d’Île-de-France Mobilités (7h à 22h, 7j/7)",
-        "value": "09 70 81 83 85"
+        "label": "Infomobi, service d'aide aux déplacements pour les personnes en situation de handicap",
+        "value": "09 70 81 83 85",
+        "note": "De 7h à 22h, 7j/7"
       }
     ],
     "general": [
       {
         "kind": "form",
-        "label": "Nous écrire (Île-de-France Mobilités)",
+        "label": "Formulaire de contact",
         "value": "https://www.iledefrance-mobilites.fr/aide-et-contacts/nous-ecrire"
       },
       {
         "kind": "phone",
-        "label": "Île-de-France Mobilités (appel gratuit)",
+        "label": "Service client",
         "value": "0800 10 20 20"
+      }
+    ],
+    "social": [
+      {
+        "network": "X",
+        "url": "https://x.com/IDFmobilites"
       },
       {
-        "kind": "social",
-        "label": "Île-de-France Mobilités sur X",
-        "value": "https://x.com/IDFmobilites"
+        "network": "Facebook",
+        "url": "https://www.facebook.com/iledefrancemobilites/"
       },
       {
-        "kind": "social",
-        "label": "Île-de-France Mobilités sur Facebook",
-        "value": "https://www.facebook.com/iledefrancemobilites/"
-      },
-      {
-        "kind": "social",
-        "label": "Île-de-France Mobilités sur Instagram",
-        "value": "https://www.instagram.com/idfmobilites/"
+        "network": "Instagram",
+        "url": "https://www.instagram.com/idfmobilites/"
       }
     ]
   },
@@ -85,6 +87,16 @@
     "RD ": "RATP",
     "STRETTO": "RATP",
     "SNCF": "SNCF"
+  },
+  "shared_lines": {
+    "RER A": [
+      "RATP",
+      "SNCF"
+    ],
+    "RER B": [
+      "RATP",
+      "SNCF"
+    ]
   },
   "social": {
     "RATP": [

@@ -4,13 +4,17 @@ Merges three sources:
 - src/contacts.json, written by hand:
   - groups: contacts of each operator group (RATP, SNCF), split into
     "accessibility" (channels for accessibility problems) and "general";
-  - fallback: contacts for every line (Île-de-France Mobilités), same split;
+  - fallback: contacts for every line (Île-de-France Mobilités), same
+    split, and its social network accounts ("social");
   - operator_groups: operator name prefix → group;
+  - shared_lines: "<mode> <line name>" → the operators that run its trains
+    (RER A and B: RATP and SNCF, while referentiel-des-lignes names one);
   - social: operator name → extra social network accounts, as
     {network, url};
   - line_social: "<mode> <line name>" (e.g. "Métro 1", "RER A") → the
     line's own social network accounts, same format.
-  Each contact is {kind: form | email | phone | social, label, value}.
+  Each contact is {kind: form | email | phone, label, value}, with an
+  optional note (e.g. opening hours).
 - data/liste-transporteurs.csv: each operator's customer service (phone,
   email or form, website, X account);
 - data/processed/: each line's operator, and the operator of each station
@@ -20,8 +24,10 @@ Output (site/data/contacts.json):
 - checked, groups, fallback: copied from src/contacts.json;
 - operators: operator name → {group, phone, email, form, website, social},
   for every operator of our lines and stations; missing values left out;
+  website only if there is no phone, email or form;
 - lines: line id → operator;
 - line_social: line id → the line's own social network accounts;
+- shared_lines: line id → the operators that run its trains;
 - stations: line id → {station name → station operator}, only for the lines
   with a station run by a company other than the line's operator (RER A, B
   and D).
@@ -75,7 +81,7 @@ def social_network(url: str) -> str:
 def operator_contacts(row: dict, shown: list[dict]) -> dict:
     """Contacts of one liste-transporteurs row, without those already shown
     (shown: hand-written contacts): same phone number, or a form on the same
-    website.
+    website. Its website only if no phone, email or form is left.
 
     Its "email" column holds either an email address or a form URL.
     """
@@ -94,8 +100,9 @@ def operator_contacts(row: dict, shown: list[dict]) -> dict:
     website = clean(row.get("url"))
     if website and not website.startswith("http"):
         website = "https://" + website
-    if website and (not is_idfm(website) or IDFM_NETWORK_PAGE.search(website)):
-        contacts["website"] = website
+    if website and not contacts:  # a home page: only if there is nothing else
+        if not is_idfm(website) or IDFM_NETWORK_PAGE.search(website):
+            contacts["website"] = website
     social = clean(row.get("furtherdetails"))
     if social:
         contacts["social"] = [{"network": social_network(social), "url": social}]
@@ -128,11 +135,11 @@ def build_operators(names: set[str], rows: list[dict], handwritten: dict) -> dic
     return operators
 
 
-def build_line_social(line_social: dict[str, list], lines: list[dict]) -> dict:
-    """Line id → social network accounts, from accounts keyed by
-    "<mode> <line name>" (names matching no line are left out)."""
+def by_line_id(by_name: dict[str, list], lines: list[dict]) -> dict:
+    """The same values keyed by line id instead of "<mode> <line name>"
+    (names matching no line are left out)."""
     ids = {f"{line['mode']} {line['route_long_name']}": line["route_id"] for line in lines}
-    return {ids[name]: accounts for name, accounts in line_social.items() if name in ids}
+    return {ids[name]: value for name, value in by_name.items() if name in ids}
 
 
 def station_operators(stops: list[dict], line_operator: dict[str, str]) -> dict:
@@ -171,7 +178,8 @@ def main() -> None:
         "fallback": handwritten["fallback"],
         "operators": build_operators(names, rows, handwritten),
         "lines": dict(sorted(line_operator.items())),
-        "line_social": build_line_social(handwritten["line_social"], lines),
+        "line_social": by_line_id(handwritten["line_social"], lines),
+        "shared_lines": by_line_id(handwritten["shared_lines"], lines),
         "stations": stations,
     }
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)

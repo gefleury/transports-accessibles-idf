@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Signaler un problème – Accessibilité PMR des transports en Île-de-France</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♿</text></svg>" />
+<meta name="description" content="Un problème d'accessibilité lors de votre trajet en transports en commun en Île-de-France ? Trouvez qui contacter : transporteur, gare, Île-de-France Mobilités." />
+<link href="style.css" rel="stylesheet" />
+</head>
+<body>
+<div id="page">
+<!--HEADER-->
+  <main id="content">
+    <h2>Un problème lors de votre trajet ? Dites-le !</h2>
+
+    <p>Ascenseur en panne, rampe bloquée, assistance absente… ? Répondez à
+    quelques questions pour savoir qui contacter. Ou si, au contraire, vous
+    souhaitez remercier un agent serviable ou soumettre une suggestion, ces
+    contacts sont aussi là pour ça.</p>
+
+    <form id="report" onsubmit="return false">
+      <div id="q-mode" class="question">
+        <label for="mode">Quel mode de transport ?</label>
+        <select id="mode" required></select>
+      </div>
+
+      <div id="q-line" class="question" hidden>
+        <label for="line">Quelle ligne ?</label>
+        <select id="line" required></select>
+        <div id="bus-line" hidden></div>
+      </div>
+
+      <div id="q-station" class="question" hidden>
+        <label for="station">Quelle gare ?</label>
+        <select id="station" required></select>
+      </div>
+
+      <fieldset id="q-where" class="question" hidden>
+        <legend>Où est le problème ?</legend>
+        <div class="choices"></div>
+      </fieldset>
+    </form>
+
+    <div id="contacts" aria-live="polite"></div>
+
+    <!-- Shown first in #contacts for a problem at a bus stop. -->
+    <template id="bus-stop">
+      <p class="town-hall">Les arrêts de bus (trottoir, hauteur du quai, abri,
+      cheminement) dépendent du gestionnaire de la route où ils se trouvent : la
+      commune pour une voie communale, la communauté de communes ou
+      d'agglomération pour une voie intercommunale, le département pour une
+      route départementale. Si vous ne savez pas, commencez par la mairie : elle
+      vous orientera.</p>
+      <ul class="contact-rows">
+        <li class="contact-row"><svg aria-hidden="true"><use href="#icon-website" /></svg>
+          <div class="contact-text"><a href="https://lannuaire.service-public.fr/" target="_blank" rel="noopener"
+             data-event="contact-mairie-annuaire">Trouver les coordonnées de la mairie</a>
+            <span class="contact-note">Annuaire de l'administration</span></div></li>
+      </ul>
+    </template>
+  </main>
+<!--FOOTER-->
+</div>
+
+<script src="dropdown.js"></script>
+<script src="report_problem.js"></script>
+</body>
+</html>

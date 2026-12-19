@@ -16,7 +16,7 @@ from build_contacts import (
     HANDWRITTEN,
     OUT_LINES,
     OUT_STOPS,
-    build_line_social,
+    by_line_id,
     build_operators,
     read_properties,
     station_operators,
@@ -49,6 +49,7 @@ def test_build_operators():
             "url": "www.puteaux.fr",
             "furtherdetails": float("nan"),  # how pandas gives an empty cell
         },
+        {"operatorname": "Origami", "url": "https://www.ratpcap.com/origami/"},  # no other contact
     ]
     def contact(kind, value):
         return {"kind": kind, "label": "", "value": value}
@@ -71,9 +72,13 @@ def test_build_operators():
         "operator_groups": {"RATP": "RATP", "RD ": "RATP", "STRETTO": "RATP", "SNCF": "SNCF"},
         "social": {"SNCF": [{"network": "Instagram", "url": "https://www.instagram.com/sncf"}]},
     }
-    names = {"RATP", "RATP Cap Rive Droite", "Transdev Cœur Essonne", "Bluestation", "RD Bièvre", "SNCF"}
+    names = {
+        "RATP", "RATP Cap Rive Droite", "Transdev Cœur Essonne", "Bluestation", "RD Bièvre", "SNCF",
+        "Origami",
+    }
     assert build_operators(names, rows, handwritten) == {
-        "Bluestation": {"form": "https://tisse.kidf.io/", "website": "https://www.puteaux.fr"},
+        "Bluestation": {"form": "https://tisse.kidf.io/"},  # a form: no website
+        "Origami": {"website": "https://www.ratpcap.com/origami/"},
         "RATP": {"group": "RATP"},
         "RATP Cap Rive Droite": {"group": "RATP"},
         "RD Bièvre": {"group": "RATP"},  # missing from liste-transporteurs
@@ -84,7 +89,6 @@ def test_build_operators():
         "Transdev Cœur Essonne": {
             "phone": "01 69 46 69 00",
             "email": "s.client.coeur@transdev.com",
-            "website": "https://www.iledefrance-mobilites.fr/actualites/locales/coeur-dessonne",
             "social": [{"network": "X", "url": "https://x.com/CoeurEs_IDFM"}],
         },
     }
@@ -107,9 +111,10 @@ def test_rer_a_b_d_have_their_stations():
 
 
 @pytest.mark.skipif(not OUT_LINES.exists(), reason="run prepare_data.py first")
-def test_line_social_names_match_lines():
-    """Every "<mode> <line name>" of src/contacts.json's line_social is a
-    line of ours (a typo or a renamed line would drop its accounts)."""
-    line_social = json.loads(HANDWRITTEN.read_text())["line_social"]
+@pytest.mark.parametrize("key", ["line_social", "shared_lines"])
+def test_line_names_match_lines(key):
+    """Every "<mode> <line name>" of src/contacts.json is a line of ours (a
+    typo or a renamed line would drop its values)."""
+    by_name = json.loads(HANDWRITTEN.read_text())[key]
     lines = read_properties(OUT_LINES)
-    assert [name for name in line_social if not build_line_social({name: []}, lines)] == []
+    assert [name for name in by_name if not by_line_id({name: []}, lines)] == []
