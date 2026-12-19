@@ -148,20 +148,30 @@ const STEP_TITLES = {
   accessibility: "Signalez votre problème au service dédié à l'accessibilité",
   general: "Vous pouvez aussi joindre le service client",
   social: "Faites-vous entendre sur les réseaux sociaux",
+  recourse: "Pas de réponse ou une réponse qui ne vous convient pas ?",
 };
+const DEFENDER = "Défenseur des droits";
+const MEDIATION_NOTE = "Si après réclamation écrite aux services concernés, vous n'avez " +
+  "pas obtenu de réponse ou si la réponse ne vous convient pas, vous pouvez saisir gratuitement " +
+  "le médiateur.";
+const DISCRIMINATION_NOTE = "En cas de discrimination liée à votre handicap, vous pouvez " +
+  "saisir le Défenseur des droits. L'association APF France handicap peut aussi vous aider à " +
+  "faire valoir vos droits.";
 // Operator names that take an article in a sentence.
 const ARTICLES = { RATP: "la", SNCF: "la" };
 // Order of the service client contacts: phone first.
 const KIND_ORDER = ["phone", "email", "form", "website"];
 
 // Whose contacts to show, in order, each as {who, accessibility, general,
-// social}: the line (its own social network accounts), the operators' groups
+// mediation, social}: the line (its own social network accounts), the operators' groups
 // (RATP, SNCF) and the operators themselves, then Île-de-France Mobilités.
 function contactSources(operatorNames) {
   const sources = new Map();
   const add = (who, contacts) => {
-    const source = sources.get(who) ?? { who, accessibility: [], general: [], social: [] };
-    for (const key of ["accessibility", "general", "social"]) source[key].push(...(contacts[key] ?? []));
+    const source = sources.get(who) ?? { who, accessibility: [], general: [], mediation: [], social: [] };
+    for (const key of ["accessibility", "general", "mediation", "social"]) {
+      source[key].push(...(contacts[key] ?? []));
+    }
     sources.set(who, source);
   };
   const line = LINES.find(l => l.route_id === answers.line);
@@ -212,18 +222,20 @@ function contactLink(href, text, who, kind) {
   return link;
 }
 
-// A contact as a row: icon, label (the link, for a form or website) or
-// label and value (the link, for an email or a phone number on phones), and
-// note. who: whose contact it is, for GoatCounter.
+// A contact as a row: icon, label (the link, for a form or website), the
+// address alone (the link, for an email: it speaks for itself) or label and
+// number (the link on phones), and note. who: whose contact it is, for
+// GoatCounter.
 function contactRow(contact, who) {
   const row = element("li", "contact-row");
   const text = element("div", "contact-text");
   if (contact.kind === "form" || contact.kind === "website") {
     text.append(contactLink(contact.value, contact.label, who, contact.kind));
+  } else if (contact.kind === "email") {
+    text.append(contactLink(`mailto:${contact.value}`, contact.value, who, contact.kind));
   } else {
     // Digits before any note, e.g. "08 92 68 20 66 (0,45€ TTC par minute)".
-    const href = contact.kind === "email" ? `mailto:${contact.value}`
-      : CAN_CALL ? `tel:${contact.value.split("(")[0].replace(/\D/g, "")}` : null;
+    const href = CAN_CALL ? `tel:${contact.value.split("(")[0].replace(/\D/g, "")}` : null;
     text.append(`${contact.label} : `,
       href ? contactLink(href, contact.value, who, contact.kind) : element("span", "contact-value", contact.value));
   }
@@ -301,6 +313,20 @@ function operatorsSentence(names, place) {
   return sentence;
 }
 
+// The last step, when the first ones didn't help: the operators' mediators
+// (RATP, SNCF), or else the Région's, which takes requests no other mediator
+// covers (not for a bus stop: the town's); then the Défenseur des droits and
+// an association.
+function recourseStep(sources, atStop = false) {
+  const mediators = sources.some(source => source.mediation.length) ? sources
+    : atStop ? [] : [{ who: "Région Île-de-France", mediation: CONTACTS.region_mediation }];
+  const defender = { who: DEFENDER, mediation: CONTACTS.discrimination };
+  const association = { who: "APF France handicap", mediation: CONTACTS.association };
+  return step(STEP_TITLES.recourse,
+    element("p", "step-note", atStop ? DISCRIMINATION_NOTE : `${MEDIATION_NOTE} ${DISCRIMINATION_NOTE}`),
+    contactCards([...mediators, defender, association], "mediation"));
+}
+
 function render() {
   const out = $("contacts");
   out.replaceChildren();
@@ -323,6 +349,7 @@ function render() {
       step("Signalez votre problème à la mairie", $("bus-stop").content.cloneNode(true)),
       step(`Vous pouvez aussi joindre ${IDFM}`, element("p", "step-note", IDFM_AT_STOP),
         contactList(rows)),
+      recourseStep([], true),
     );
     out.append(element("h3", "contacts-title", "Contacts"), tip, steps);
     return;
@@ -333,6 +360,7 @@ function render() {
     step(STEP_TITLES.accessibility, contactCards(sources, "accessibility")),
     step(STEP_TITLES.general, contactCards(sources, "general")),
     step(STEP_TITLES.social, contactList(sources.filter(s => s.social.length).map(socialRow))),
+    recourseStep(sources),
   );
   out.append(element("h3", "contacts-title", "Contacts"),
     operatorsSentence(operators, answers.place) ?? "", tip, steps);

@@ -3,7 +3,15 @@
 Merges three sources:
 - src/contacts.json, written by hand:
   - groups: contacts of each operator group (RATP, SNCF), split into
-    "accessibility" (channels for accessibility problems) and "general";
+    "accessibility" (channels for accessibility problems), "general" and
+    "mediation" (its mediator, when the customer service's answer is not
+    good);
+  - discrimination: the Défenseur des droits' contacts, for disability
+    discrimination;
+  - region_mediation: the Région Île-de-France's mediator, for lines whose
+    operator has no mediator of its own;
+  - association: an association that helps disabled people assert their
+    rights (APF France handicap);
   - fallback: contacts for every line (Île-de-France Mobilités), same
     split, and its social network accounts ("social");
   - operator_groups: operator name prefix → group;
@@ -21,7 +29,8 @@ Merges three sources:
   ("gare").
 
 Output (site/data/contacts.json):
-- checked, groups, fallback: copied from src/contacts.json;
+- checked, groups, discrimination, region_mediation, association, fallback:
+  copied from src/contacts.json;
 - operators: operator name → {group, phone, email, form, website, social},
   for every operator of our lines and stations; missing values left out;
   website only if there is no phone, email or form;
@@ -175,6 +184,9 @@ def main() -> None:
     payload = {
         "checked": handwritten["checked"],
         "groups": handwritten["groups"],
+        "discrimination": handwritten["discrimination"],
+        "region_mediation": handwritten["region_mediation"],
+        "association": handwritten["association"],
         "fallback": handwritten["fallback"],
         "operators": build_operators(names, rows, handwritten),
         "lines": dict(sorted(line_operator.items())),

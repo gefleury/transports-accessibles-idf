@@ -20,6 +20,13 @@
           "label": "Service client",
           "value": "3424"
         }
+      ],
+      "mediation": [
+        {
+          "kind": "form",
+          "label": "Formulaire de demande de médiation",
+          "value": "https://www.ratp.fr/mediateur/faire-une-demande-de-mediation"
+        }
       ]
     },
     "SNCF": {
@@ -43,9 +50,63 @@
           "label": "Formulaire de contact de Transilien",
           "value": "https://www.transilien.com/fr/nous-contacter"
         }
+      ],
+      "mediation": [
+        {
+          "kind": "form",
+          "label": "Formulaire de demande de médiation",
+          "value": "https://mediation-sncf.my.site.com/mediation/s/?language=fr"
+        }
       ]
     }
   },
+  "discrimination": [
+    {
+      "kind": "form",
+      "label": "Formulaire de saisine",
+      "value": "https://formulaire.defenseurdesdroits.fr/"
+    },
+    {
+      "kind": "phone",
+      "label": "Juristes du Défenseur des droits",
+      "value": "3928",
+      "note": "Du lundi au vendredi, de 9h30 à 19h"
+    }
+  ],
+  "region_mediation": [
+    {
+      "kind": "website",
+      "label": "Médiateur de la région IdF",
+      "value": "https://www.iledefrance.fr/decouvrir-le-fonctionnement-de-la-region/propos-de-la-region/le-mediateur-de-la-region-ile-de-france-comment-le-saisir-et-ses-bilans-annuels"
+    },
+    {
+      "kind": "form",
+      "label": "Formulaire de saisine",
+      "value": "https://gedif.iledefrance.fr/mediateur/#/"
+    },
+    {
+      "kind": "email",
+      "label": "E-mail",
+      "value": "mediateur@iledefrance.fr"
+    }
+  ],
+  "association": [
+    {
+      "kind": "website",
+      "label": "Site web",
+      "value": "https://iledefrance.apf-francehandicap.org/"
+    },
+    {
+      "kind": "phone",
+      "label": "Direction régionale",
+      "value": "01 53 80 99 33"
+    },
+    {
+      "kind": "email",
+      "label": "E-mail",
+      "value": "dr.iledefrance@apf.asso.fr"
+    }
+  ],
   "fallback": {
     "accessibility": [
       {

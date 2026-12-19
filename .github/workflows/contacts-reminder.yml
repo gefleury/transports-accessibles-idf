@@ -33,9 +33,14 @@ jobs:
               "",
               "## Contacts",
           ]
-          for name, group in [*contacts["groups"].items(), ("Every line (IDFM)", contacts["fallback"])]:
-              for contact in group["accessibility"] + group["general"]:
-                  lines.append(f"- [ ] {name}: {contact['label']}: {contact['value']}")
+          groups = [*contacts["groups"].items(), ("Every line (IDFM)", contacts["fallback"]),
+                    ("Défenseur des droits", {"general": contacts["discrimination"]}),
+                    ("Région Île-de-France", {"general": contacts["region_mediation"]}),
+                    ("APF France handicap", {"general": contacts["association"]})]
+          for name, group in groups:
+              for key in ("accessibility", "general", "mediation"):
+                  for contact in group.get(key, []):
+                      lines.append(f"- [ ] {name}: {contact['label']}: {contact['value']}")
           lines += ["", "## Operators' social networks"]
           for name, accounts in [*contacts["social"].items(), ("Every line (IDFM)", contacts["fallback"]["social"])]:
               lines += [f"- [ ] {name}: {account['network']}: {account['url']}" for account in accounts]
