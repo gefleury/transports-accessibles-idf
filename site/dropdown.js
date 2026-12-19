@@ -56,8 +56,7 @@ document.addEventListener("keydown", e => {
 // before Cormeilles-en-Parisis). Values are shown as labelOf(value), followed
 // in the list by a grey badge on the right if badgeOf(value) gives one
 // (searched too). With groups, the list is split into sections in their order
-// (groupOf(value) gives a value's), each under its heading when more than
-// one has values to show. The list
+// (groupOf(value) gives a value's), each under its heading. The list
 // stays open after a pick, to pick several values seen in it, or closes
 // with closeOnPick, for values searched one at a time (cities). With single,
 // one value at most: shown as plain text in the box, not as a tag, and
@@ -198,8 +197,6 @@ function makeMultiSelect(container, values, selectionSet, onChange,
     shown = groups.length
       ? groups.flatMap(group => ranked.filter(v => groupOf(v) === group))
       : ranked;
-    // Headings only when there's more than one section to tell apart.
-    const sectionCount = new Set(shown.map(groupOf)).size;
     list.replaceChildren(...shown.flatMap((value, i) => {
       const option = document.createElement("button");
       option.type = "button";
@@ -217,7 +214,7 @@ function makeMultiSelect(container, values, selectionSet, onChange,
       // (arrow keys) mustn't take the highlight.
       option.addEventListener("mousemove", () => setActive(i));
       const group = groupOf(value);
-      if (sectionCount < 2 || (i > 0 && groupOf(shown[i - 1]) === group)) return [option];
+      if (!groups.length || (i > 0 && groupOf(shown[i - 1]) === group)) return [option];
       const heading = document.createElement("div");
       heading.className = "options-heading";
       heading.textContent = group;

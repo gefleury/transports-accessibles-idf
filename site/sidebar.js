@@ -311,7 +311,7 @@ function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   }
   const offerNightBuses = mode === "Bus" && nightBusesAvailable();
   makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
-    placeholder: "Filtrer par ligne (toutes par défaut)",
+    placeholder: `Filtrer par ligne (${mode === "Bus" ? "de jour" : "toutes"} par défaut)`,
     badgeOf: name => badges.get(name),
     groups: mode === "Bus" ? Object.values(BUS_PERIODS) : [],
     groupOf: name => sections.get(name),
