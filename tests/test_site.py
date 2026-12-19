@@ -2,7 +2,8 @@
 
 Serves site/ on a local HTTP server (with the Range support PMTiles
 requires) and loads the page in a headless Chromium via Playwright, then
-checks that initialization completes without JavaScript errors. Catches
+checks that initialization completes without JavaScript errors. Also
+checks the problem report page's questions and contacts. Catches
 frontend regressions invisible to the Python test suite — e.g. a sidebar
 crash that silently prevents filters from ever being applied.
 
@@ -592,3 +593,137 @@ def test_first_tap_previews_and_second_tap_selects(touch_page):
 
     touch_page.touchscreen.tap(*spots["empty"])
     assert _selection_state(touch_page) == CLEARED
+
+
+# ── Problem report page (signaler-un-probleme.html) ──────────────────────────
+
+REPORT_DATA_AVAILABLE = (SITE_DIR / "data" / "contacts.json").exists()
+
+
+@pytest.fixture
+def report_page(site_url):
+    """The problem report page, with its data loaded; fails the test on any
+    JavaScript error."""
+    if not REPORT_DATA_AVAILABLE:
+        pytest.skip("site/data/contacts.json missing — run src/build_contacts.py first")
+    errors = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.goto(site_url + "signaler-un-probleme.html")
+        page.wait_for_selector("#mode option[value='RER']", state="attached")
+        yield page
+        browser.close()
+    assert errors == [], f"JavaScript errors on the report page: {errors}"
+
+
+def _card_names(page, step: int) -> list[str]:
+    """Whose contacts a step shows, in order (step counted from 1)."""
+    return page.locator(f"#contacts .step:nth-child({step}) .who-label").all_text_contents()
+
+
+def test_report_rer_asks_the_station_then_names_its_operator_first(report_page):
+    """RER B: the station question comes alone, then where the problem is.
+    A station problem goes to the station's operator only; on board, to both
+    companies running the trains, the station's first."""
+    page = report_page
+    page.select_option("#mode", "RER")
+    page.select_option("#line", label="B")
+    expect(page.locator("#q-station")).to_be_visible()
+    expect(page.locator("#q-where")).to_be_hidden()
+
+    station = page.evaluate(
+        """lineId => Object.entries(CONTACTS.stations[lineId])
+             .find(([, operator]) => operator === "SNCF")[0]""",
+        page.input_value("#line"),
+    )
+    page.select_option("#station", station)
+    page.check("#q-where input[value='station']")
+    expect(page.locator("#contacts .lead")).to_have_text(
+        "La SNCF gère cette gare : c'est le contact le plus direct.")
+    assert _card_names(page, 1) == ["SNCF", "Île-de-France Mobilités"]
+
+    page.check("#q-where input[value='board']")
+    assert _card_names(page, 1) == ["SNCF", "RATP", "Île-de-France Mobilités"]
+
+    # Another line: the station and place answers start over.
+    page.select_option("#line", label="D")
+    expect(page.locator("#q-where")).to_be_hidden()
+    expect(page.locator("#contacts")).to_be_empty()
+
+
+def test_report_bus_stop_goes_to_the_town_hall_and_lines_without_mediator_to_the_region(report_page):
+    """A bus line is found by typing its number. A stop problem goes to the
+    town hall, with no mediator; on board, the operator's mediator (RATP),
+    or the Région's for an operator without one."""
+    page = report_page
+    page.select_option("#mode", "Bus")
+    page.click("#bus-line .multiselect-box")
+    page.keyboard.type("80")
+    page.keyboard.press("Enter")
+    page.check("#q-where input[value='stop']")
+    expect(page.locator("#contacts .step h4").first).to_have_text("Signalez votre problème à la mairie")
+    assert _card_names(page, 3) == ["Défenseur des droits", "APF France handicap"]
+
+    page.check("#q-where input[value='board']")
+    assert _card_names(page, 4)[0] == "RATP"
+
+    # A line whose operator has no group, hence no mediator of its own.
+    label = page.evaluate(
+        """() => {
+          const buses = LINES.filter(line => line.mode === "Bus");
+          const line = buses.find(line => !CONTACTS.operators[CONTACTS.lines[line.route_id]]?.group);
+          return lineLabels(buses).get(line.route_id);
+        }"""
+    )
+    page.click("#bus-line .multiselect-box")
+    page.keyboard.type(label)
+    page.locator("#bus-line").get_by_role("button", name=label, exact=True).click()
+    page.check("#q-where input[value='board']")
+    assert _card_names(page, 4)[0] == "Région Île-de-France"
+
+
+def test_report_names_no_operator_without_contacts(report_page):
+    """An operator without any contact (missing from liste-transporteurs) is
+    not named as the one to contact: only Île-de-France Mobilités is shown."""
+    page = report_page
+    label = page.evaluate(
+        """() => {
+          const buses = LINES.filter(line => line.mode === "Bus");
+          const line = buses.find(line => {
+            const operator = CONTACTS.operators[CONTACTS.lines[line.route_id]] ?? {};
+            return !operator.group && !ownContacts(operator).length;
+          });
+          return line && lineLabels(buses).get(line.route_id);
+        }"""
+    )
+    if label is None:
+        pytest.skip("Every bus operator has a contact")
+    page.select_option("#mode", "Bus")
+    page.click("#bus-line .multiselect-box")
+    page.keyboard.type(label)
+    page.locator("#bus-line").get_by_role("button", name=label, exact=True).click()
+    page.check("#q-where input[value='board']")
+    expect(page.locator("#contacts .contacts-title")).to_be_visible()
+    expect(page.locator("#contacts .lead")).to_have_count(0)
+    assert _card_names(page, 1) == ["Île-de-France Mobilités"]
+    assert _card_names(page, 2) == ["Île-de-France Mobilités"]
+
+
+def test_line_labels_tell_apart_only_names_shared_by_the_lines_given(report_page):
+    """dropdown.js's lineLabels, shared with the map's filter: a line's
+    network is added only when another of the lines given has its name."""
+    labels = report_page.evaluate(
+        """() => {
+          const line = (route_id, name, detail) =>
+            ({route_id, route_long_name: name, name_detail: detail});
+          const a = line("a", "1", "Terres d'Envol"), b = line("b", "1", "Titus"),
+                c = line("c", "80", null);
+          return [Object.fromEntries(lineLabels([a, b, c])), Object.fromEntries(lineLabels([a, c]))];
+        }"""
+    )
+    assert labels == [
+        {"a": "1 (Terres d'Envol)", "b": "1 (Titus)", "c": "80"},
+        {"a": "1", "c": "80"},  # the other line 1 filtered out: no need to tell it apart
+    ]
