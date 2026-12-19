@@ -4,7 +4,8 @@ Packaging step of the pipeline:
 - transports.pmtiles — vector tiles (layers `lines` and `stops`) served
   statically to the map;
 - lines.json — one record per transport line (name, mode, bounding box,
-  accessibility counts, overall and per city), plus the city labels, used
+  accessibility counts, overall and per city, and what tells it apart from
+  lines of the same name), plus the city labels, used
   by the sidebar to build the filter widgets, and the stops whose lines
   have different statuses (colored "partial" on the map).
 
@@ -212,6 +213,22 @@ def city_bboxes(stops: list[dict]) -> dict[str, list[float]]:
     return {code: bbox(city_points) for code, city_points in points.items()}
 
 
+def name_details(lines: list[dict]) -> dict[str, str]:
+    """What tells a line apart from lines of the same mode and name (e.g. two
+    bus lines "1"): its network, or its operator if it has none. Only for
+    names shared by lines with different details: route_id → detail.
+    """
+    detail = {line["route_id"]: line.get("networkname") or line.get("operatorname")
+              for line in lines}
+    shared = defaultdict(list)
+    for line in lines:
+        shared[(line["mode"], line["route_long_name"])].append(line["route_id"])
+    return {route_id: detail[route_id]
+            for route_ids in shared.values()
+            if len({detail[r] for r in route_ids}) > 1
+            for route_id in route_ids}
+
+
 def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
     """Extract one sidebar record per line from the lines GeoJSON, with its
     bounding box, and its stop counts per city from the stops GeoJSON.
@@ -229,12 +246,14 @@ def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
         stop_features = json.load(f)["features"]
     stop_properties = [feat["properties"] for feat in stop_features]
     cities_per_line, city_labels = line_cities(stop_properties)
+    features = [feat for feat in features if feat["geometry"] is not None]
+    details = name_details([feat["properties"] for feat in features])
     records = [
         {attr: feat["properties"].get(attr) for attr in LINES_JSON_ATTRIBUTES}
-        | {"bbox": line_bbox(feat["geometry"]),
+        | {"name_detail": details.get(feat["properties"]["route_id"]),
+           "bbox": line_bbox(feat["geometry"]),
            "cities": cities_per_line.get(feat["properties"]["route_id"], {})}
         for feat in features
-        if feat["geometry"] is not None
     ]
     payload = {
         "updated_on": date.fromtimestamp(src.stat().st_mtime).isoformat(),

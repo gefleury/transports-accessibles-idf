@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, "src")
 
-from build_tiles import line_cities, mixed_stops
+from build_tiles import line_cities, mixed_stops, name_details
 
 
 def test_mixed_stops():
@@ -25,6 +25,26 @@ def test_mixed_stops():
         stop("with-unknown", "B", "unknown"),
     ]
     assert mixed_stops(stops) == {"chatelet": {"A": "partial", "B": "partial", "D": "false"}}
+
+
+def test_name_details():
+    def line(route_id, name, network, operator="Transdev", mode="Bus"):
+        return {"route_id": route_id, "route_long_name": name, "mode": mode,
+                "networkname": network, "operatorname": operator}
+
+    lines = [
+        line("a", "1", "Terres d'Envol"),
+        line("b", "1", "Titus"),
+        line("c", "39", None, "RATP Cap Rive Droite"),  # no network: its operator
+        line("d", "39", "Terres d'Envol"),
+        line("e", "TER Normandie", "TER", "SNCF", "TER"),  # same details
+        line("f", "TER Normandie", "TER", "SNCF", "TER"),
+        line("g", "1", "Titus", mode="Tramway"),  # another mode
+        line("h", "80", None, "RATP Cap Rive Droite"),
+    ]
+    assert name_details(lines) == {
+        "a": "Terres d'Envol", "b": "Titus", "c": "RATP Cap Rive Droite", "d": "Terres d'Envol",
+    }
 
 
 def test_line_cities():
