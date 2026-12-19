@@ -34,6 +34,13 @@ DATASETS = [
         "csv",
         DATA_DIR / "accessibilite-en-gare.csv",
     ),
+    # Line reference: tells night, evening, on-demand and airport buses
+    # (add_bus_categories in prepare_data.py).
+    (
+        "referentiel-des-lignes",
+        "csv",
+        DATA_DIR / "referentiel-des-lignes.csv",
+    ),
     # Station entrances ("accès"), their stop area ("zone d'arrêt"), and each
     # stop point's stop area: used to point Street View links at an entrance
     # rather than at the platforms.
@@ -51,6 +58,19 @@ DATASETS = [
         "relations",
         "csv",
         DATA_DIR / "relations.csv",
+    ),
+    # Stations per line, with who runs them ("exploitant"): station_operator
+    # in prepare_data.py.
+    (
+        "emplacement-des-gares-idf",
+        "csv",
+        DATA_DIR / "emplacement-des-gares-idf.csv",
+    ),
+    # Operators' customer-service contacts (phone, email or form, X account).
+    (
+        "liste-transporteurs",
+        "csv",
+        DATA_DIR / "liste-transporteurs.csv",
     ),
 ]
 

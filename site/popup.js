@@ -167,9 +167,9 @@ const STREETVIEW_AMBIGUOUS_ICON = `<span class="streetview-link is-disabled" ari
     <path d="M2.5 2.5l19 19" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" /></svg></span>`;
 const STREETVIEW_AMBIGUOUS_NOTE = '<span class="streetview-hint">Zoomez</span>';
 
-// How a partial train/RER station can be boarded (access_detail, see
-// prepare_accessibility_train): shown under its badge, while the filter and
-// the map keep a single "partial".
+// How a partial train/RER or metro station can be boarded (access_detail, see
+// prepare_accessibility_train and prepare_accessibility_metro): shown under
+// its badge, while the filter and the map keep a single "partial".
 // Each line kept under ~40 characters: the popup is ~75% of a phone's width.
 const ASSIST_EN_GARE = '<a class="access-detail-link"'
   + ' href="https://www.garesetconnexions.sncf/fr/service-client/service-assistance-gare-PMR"'
@@ -178,11 +178,25 @@ const ACCESS_DETAILS = {
   "reservation": `Sur réservation (${ASSIST_EN_GARE})<br>`
     + "Sinon, assistance possible mais non garantie",
   "agent": "Sur demande auprès d'un agent en station",
+  "lift": "Ascenseurs jusqu'au quai mais accès au train non garanti<br>"
+    + "Aide possible auprès d'un agent en station, sans garantie",
 };
 
 function accessDetailsHtml(details) {
   return Array.from(details, d =>
     `<br><span class="access-detail" data-access-detail="${d}">${ACCESS_DETAILS[d]}</span>`).join("");
+}
+
+// A line's mode as the popups name it: a bus line's kind is told, e.g. "Bus
+// de nuit" for N31 or 4251 (lines.json's bus_period and bus_service, which
+// the tiles don't carry).
+function modeName(mode, routeId) {
+  if (mode !== "Bus") return mode;
+  const line = LINES.find(l => l.route_id === routeId);
+  if (!line) return mode;
+  if (line.bus_service === "airport") return "Bus aéroport";
+  const period = { evening: " de soirée", night: " de nuit" }[line.bus_period] ?? "";
+  return `Bus${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
 }
 
 function lineRowHtml(line) {
@@ -196,7 +210,7 @@ function lineRowHtml(line) {
   const splitBy = ["TER", "Transilien"].includes(line.mode) ? "le quai" : "le sens";
   const note = line.statuses.size > 1 ? `<br><i class="status-note">(selon ${splitBy})</i>` : "";
   return `<div data-line="${line.mode} ${line.route_long_name}">`
-    + `${line.mode}, Ligne ${line.route_long_name}<br>${badges}${note}</div>`;
+    + `${modeName(line.mode, line.id)}, Ligne ${line.route_long_name}<br>${badges}${note}</div>`;
 }
 
 // One row per line serving the stop, instead of showing only whichever
@@ -220,7 +234,7 @@ function stopPopupHtml(stopFeatures, point) {
 
 function linePopupHtml(lineFeature) {
   const p = lineFeature.properties;
-  return `<b>Ligne ${p.route_long_name}</b><br>${p.mode} (${p.operatorname})`;
+  return `<b>Ligne ${p.route_long_name}</b><br>${modeName(p.mode, p.route_id)} (${p.operatorname})`;
 }
 
 // ── Popup, selection, mouse and touch ───────────────────────────────────────

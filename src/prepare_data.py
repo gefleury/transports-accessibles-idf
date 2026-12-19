@@ -21,6 +21,9 @@ RAW_ACCESSIBILITY_TRAIN = Path("data/accessibilite-en-gare.csv")
 RAW_ENTRANCES = Path("data/acces.csv")
 RAW_ENTRANCE_RELATIONS = Path("data/relations-acces.csv")
 RAW_STOP_RELATIONS = Path("data/relations.csv")
+RAW_LINE_REFERENCE = Path("data/referentiel-des-lignes.csv")
+RAW_STATIONS = Path("data/emplacement-des-gares-idf.csv")
+RAW_OPERATORS = Path("data/liste-transporteurs.csv")
 OUT_DIR = Path("data/processed")
 
 OUT_LINES = OUT_DIR / "lines.geojson"
@@ -43,9 +46,22 @@ def map_mode(series: pd.Series) -> pd.Series:
 
 
 def prepare_lines(
-    gdf_lines: gpd.GeoDataFrame, gdf_stops: gpd.GeoDataFrame
+    gdf_lines: gpd.GeoDataFrame, gdf_stops: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
 ) -> gpd.GeoDataFrame:
+    """Build the lines table from the line traces (one row per line).
+
+    - Keeps the columns used downstream.
+    - operatorname: taken from referentiel-des-lignes, joined on the line
+      id. The traces' own value is out of date for some lines (e.g. Paris
+      buses 64 and 80 still say "RATP" instead of "RATP Cap Rive Gauche" and
+      "RATP Cap Rive Droite"), so it is only kept for lines missing from the
+      reference.
+    - Drops SNCF bus lines: all replacement lines.
+    - route_color: adds the missing "#" prefix.
+    - mode: taken from the stops (one per line), normalised by map_mode.
+    """
     mode_per_route = gdf_stops[["id", "mode"]].drop_duplicates("id")
+    operator = df_line_reference.set_index("IDFM:" + df_line_reference["id_line"])["operatorname"]
     out_gdf = (
         gdf_lines[
             [
@@ -60,7 +76,11 @@ def prepare_lines(
             ]
         ]
         .copy()
-        # Drop SNCF-operated bus lines (are they errors in the input data?)
+        .assign(
+            operatorname=lambda df: df["route_id"].map(operator).fillna(df["operatorname"])
+        )
+        # Drop SNCF bus lines: all replacement lines (type REPLACEMENT_LINE_TYPE
+        # in referentiel-des-lignes), not shown on the map
         .loc[lambda df: ~((df["route_type"] == "Bus") & (df["operatorname"] == "SNCF"))]
         # Normalise route_color: source has no '#' prefix
         .assign(
@@ -74,6 +94,51 @@ def prepare_lines(
         .assign(mode=lambda df: map_mode(df["mode"]))
     )
     return out_gdf
+
+
+def add_bus_categories(
+    lines: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
+) -> gpd.GeoDataFrame:
+    """Add two bus line categories from referentiel-des-lignes, joined on
+    the line id; null for other lines.
+
+    bus_period: when the line runs. The sidebar hides both values by
+    default, and lists the Bus lines by it ("Bus de jour", "Bus de
+    soirée", "Bus de nuit").
+
+    - "evening": shortname_line "Soir" (e.g. "Soir Poissy", "Soirée
+      Pontault-Combault Roissy-en-Brie", mostly on-demand transport). Their
+      name says it, so this comes first, even for the 6 such lines IDFM
+      marks "nightBus" (e.g. "Soir Sannois").
+    - "night": transportsubmode "nightBus". Covers the Noctilien lines
+      (N01…N162) and lines whose name doesn't say it (e.g. 4251), and
+      leaves out ADP's N1 and N2, shuttles between the CDG terminals. The
+      network name can't be used: it is the local network (e.g. "Seine
+      Orly"), not "Noctilien".
+
+    bus_service: a service other than a regular bus, which the sidebar
+    badges ("à la demande", "navette aéroport").
+
+    - "on_demand": transportsubmode "demandAndResponseBus", booked in
+      advance ("TàD …" lines, and most "Soir …" ones).
+    - "airport": transportsubmode "airportLinkBus" (ADP's N1 and N2,
+      Magical Shuttle).
+    """
+    reference = df_line_reference.assign(route_id="IDFM:" + df_line_reference["id_line"])
+    columns = ["shortname_line", "transportsubmode"]
+    enriched = lines.merge(reference[["route_id", *columns]], on="route_id", how="left")
+    is_bus = enriched["mode"] == "Bus"
+    submode = enriched["transportsubmode"].where(is_bus)
+    evening = is_bus & (enriched["shortname_line"] == "Soir")
+    night = (submode == "nightBus") & ~evening
+    enriched["bus_period"] = None
+    enriched.loc[night, "bus_period"] = "night"
+    enriched.loc[evening, "bus_period"] = "evening"
+    enriched["bus_service"] = submode.map(
+        {"demandAndResponseBus": "on_demand", "airportLinkBus": "airport"}
+    )
+    enriched = enriched.drop(columns=columns)
+    return gpd.GeoDataFrame(enriched, geometry="geometry", crs=lines.crs)
 
 
 def prepare_stops(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -164,6 +229,9 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
     - Line 14 (≥ 14): all stops accessible ("true").
     - Line 11: a fixed set of newly-built stations are accessible ("true"),
       the rest are not ("false").
+    - Line 4: the three southern stations opened in 2013 and 2022 are
+      "partial" with access_detail "lift": lifts reach the platform ("quai"),
+      but boarding the train isn't guaranteed; a station agent may help.
     - All other metro lines: "false".
     Returns one row per (stop_id, route_long_name) pair, so a stop shared
     between line 11 and line 14 gets the correct status for each line.
@@ -179,6 +247,11 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
         "Coteaux Beauclair",
         "Rosny-Bois-Perrier",
     }
+    line_4_partial = {
+        "Mairie de Montrouge",
+        "Barbara",
+        "Bagneux - Lucie Aubrac",
+    }
 
     def get_status(row) -> str:
         line = row["route_long_name"]
@@ -189,6 +262,8 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
             pass
         if line == "11" and row["stop_name"] in line_11_accessible:
             return "true"
+        if line == "4" and row["stop_name"] in line_4_partial:
+            return "partial"
         return "false"
 
     out = (
@@ -196,9 +271,13 @@ def prepare_accessibility_metro(gdf_stops: gpd.GeoDataFrame) -> pd.DataFrame:
             ["stop_id", "route_long_name", "stop_name", "id"]
         ]
         .drop_duplicates(subset=["stop_id", "route_long_name"])
-        .assign(ArRAccessibility=lambda df: df.apply(get_status, axis=1))
+        .assign(
+            ArRAccessibility=lambda df: df.apply(get_status, axis=1),
+            # Only line 4's partial stations so far, all boarded the same way.
+            access_detail=lambda df: df["ArRAccessibility"].map({"partial": "lift"}),
+        )
         .rename(columns={"id": "route_id"})[
-            ["stop_id", "route_id", "route_long_name", "ArRAccessibility"]
+            ["stop_id", "route_id", "route_long_name", "ArRAccessibility", "access_detail"]
         ]
         .reset_index(drop=True)
     )
@@ -425,7 +504,7 @@ def join_accessibility(
     of modes, so no key collision happens today and nothing is dropped here -
     this is a safety net, not an active conflict-resolution path.
     Stops with no match get "unknown" in ArRAccessibility.
-    access_detail (train tables only) is carried along, null elsewhere.
+    access_detail (train and metro tables only) is carried along, null elsewhere.
     """
     combined = pd.concat(accessibility_dfs, ignore_index=True)
     combined = combined.drop_duplicates(subset=["stop_id", "route_id"], keep="last")
@@ -553,6 +632,40 @@ def add_streetview_coordinates(
     return stops.join(coordinates, on="stop_id")
 
 
+STATION_MODES = ["Métro", "RER", "Transilien", "TER"]
+
+
+def add_station_operator(
+    stops: gpd.GeoDataFrame,
+    df_stations: pd.DataFrame,
+    df_stop_relations: pd.DataFrame,
+) -> gpd.GeoDataFrame:
+    """Add station_operator: who runs the stop's station ("gare") for its
+    line, e.g. "RATP" or "SNCF"; null for other modes.
+
+    The line's operator doesn't tell: RER A and B are listed as "SNCF" +
+    RATP, but their stations are split (RER B: RATP south of Gare du Nord,
+    SNCF from Gare du Nord northwards), and in an interchange station each
+    line has its own operator (Saint-Michel Notre-Dame: RER B RATP, RER C
+    SNCF). emplacement-des-gares-idf.csv gives it per (stop area, line):
+    exploitant, joined on id_ref_zda and idrefligc.
+
+    Rail modes only (STATION_MODES): tram, cable car and airport shuttle
+    stops are not stations, and the file's tram values are out of date (e.g.
+    TRANSKEO, replaced by STRETTO in 2025).
+    """
+    operators = df_stations.assign(
+        id="IDFM:" + df_stations["idrefligc"], zdaid=df_stations["id_ref_zda"]
+    ).drop_duplicates(["id", "zdaid"]).set_index(["id", "zdaid"])["exploitant"]
+    keys = pd.MultiIndex.from_arrays([stops["id"], stop_area_ids(stops, df_stop_relations)])
+    station_operator = operators.reindex(keys).to_numpy()
+    return stops.assign(
+        station_operator=pd.Series(station_operator, index=stops.index).where(
+            stops["mode"].isin(STATION_MODES)
+        )
+    )
+
+
 def join_line_accessibility(
     lines: gpd.GeoDataFrame,
     stops: gpd.GeoDataFrame,
@@ -599,6 +712,20 @@ def main():
     df_entrances = pd.read_csv(RAW_ENTRANCES, sep=";")
     df_entrance_relations = pd.read_csv(RAW_ENTRANCE_RELATIONS, sep=";")
     df_stop_relations = pd.read_csv(RAW_STOP_RELATIONS, sep=";", usecols=["zdaid", "arrid"])
+    df_stations = pd.read_csv(
+        RAW_STATIONS, sep=";", usecols=["id_ref_zda", "idrefligc", "exploitant"]
+    )
+    df_line_reference = pd.read_csv(
+        RAW_LINE_REFERENCE,
+        sep=";",
+        usecols=["id_line", "shortname_line", "transportsubmode", "operatorname"],
+    )
+
+    # Lines first: the stops are joined to them, and their stop counts
+    # (join_line_accessibility) come last, once the stops are done.
+    print("Preparing lines...")
+    lines = prepare_lines(gdf_lines, gdf_stops, df_line_reference)
+    lines = add_bus_categories(lines, df_line_reference)
 
     print("Preparing stops...")
     accessibility_bus = prepare_accessibility_bus(df_accessibility_bus, gdf_stops)
@@ -608,7 +735,6 @@ def main():
     accessibility_airport_shuttle = prepare_accessibility_airport_shuttle(gdf_stops)
     accessibility_cableway = prepare_accessibility_cableway(gdf_stops)
     accessibility_funicular = prepare_accessibility_funicular(gdf_stops)
-    lines = prepare_lines(gdf_lines, gdf_stops)
     stops = prepare_stops(gdf_stops)
     stops = join_stops_to_lines(lines, stops)
     # These 7 accessibility tables each cover a disjoint mode (accessibility_bus only mode
@@ -629,10 +755,11 @@ def main():
     )
     stops = drop_unrated_ter_platforms(stops)
     stops = add_streetview_coordinates(stops, df_entrances, df_entrance_relations, df_stop_relations)
+    stops = add_station_operator(stops, df_stations, df_stop_relations)
     stops.to_file(OUT_STOPS, driver="GeoJSON")
     print(f"  Written {len(stops)} stops → {OUT_STOPS}")
 
-    print("Preparing lines...")
+    print("Counting each line's stops by accessibility...")
     lines = join_line_accessibility(lines, stops)
     lines.to_file(OUT_LINES, driver="GeoJSON")
     print(f"  Written {len(lines)} lines → {OUT_LINES}")

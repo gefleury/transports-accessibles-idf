@@ -1,0 +1,66 @@
+name: Contacts check reminder
+
+# Every 6 months, open an issue listing the hand-written contacts of
+# src/contacts.json to check by hand: phone numbers, emails and social
+# network accounts can't be checked by test_links.py, and several sites
+# refuse its requests.
+on:
+  schedule:
+    - cron: "0 8 1 2,8 *"  # 1 February and 1 August, 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the checklist
+        shell: python
+        run: |
+          import json
+          from collections import defaultdict
+          from pathlib import Path
+
+          contacts = json.loads(Path("src/contacts.json").read_text())
+          lines = [
+              f"Check each contact of `src/contacts.json` in a browser (last checked: {contacts['checked']}), "
+              "fix or remove the ones that changed, then update `checked`.",
+              "",
+              "## Contacts",
+          ]
+          groups = [*contacts["groups"].items(), ("Every line (IDFM)", contacts["fallback"]),
+                    ("Défenseur des droits", {"general": contacts["discrimination"]}),
+                    ("Région Île-de-France", {"general": contacts["region_mediation"]}),
+                    ("APF France handicap", {"general": contacts["association"]})]
+          for name, group in groups:
+              for key in ("accessibility", "general", "mediation"):
+                  for contact in group.get(key, []):
+                      lines.append(f"- [ ] {name}: {contact['label']}: {contact['value']}")
+          lines += ["", "## Operators' social networks"]
+          for name, accounts in [*contacts["social"].items(), ("Every line (IDFM)", contacts["fallback"]["social"])]:
+              lines += [f"- [ ] {name}: {account['network']}: {account['url']}" for account in accounts]
+          lines += ["", "## Lines' social networks"]
+          line_names = defaultdict(list)  # one account can serve several lines
+          for name, accounts in contacts["line_social"].items():
+              for account in accounts:
+                  line_names[account["url"]].append(name)
+          lines += [f"- [ ] {', '.join(names)}: {url}" for url, names in line_names.items()]
+          Path("issue.md").write_text("\n".join(lines) + "\n")
+
+      # If last reminder's issue is still open, comment on it instead.
+      - name: Open the issue
+        run: |
+          title="Check the contacts of src/contacts.json"
+          existing=$(gh issue list --state open --search "$title in:title" --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue.md
+          else
+            gh issue create --title "$title" --body-file issue.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -63,6 +63,9 @@ jobs:
       - name: Prepare data
         run: python src/prepare_data.py
 
+      - name: Build contacts
+        run: python src/build_contacts.py
+
       # Collects test_site.py too, but its tests self-skip here: site/data/
       # doesn't exist yet (build_tiles.py hasn't run). It's exercised for
       # real by the "Browser smoke test" step below, after tile build.
@@ -98,8 +101,10 @@ jobs:
             'IDFM now rates some platforms ("quais"), not just stations ("gares"): review drop_unrated_ter_platforms and the stop popup to make use of it'
           notify "Stop mixing accessible and inaccessible" "Stop mixing accessible and inaccessible lines" \
             'A stop has an accessible line and an inaccessible one: the map draws it in the "partial" color, even with "Partiellement accessible" unticked. Consider a two-color marker'
+          notify "Unclassified evening or night bus" "Unclassified evening or night bus line(s)" \
+            "A bus line mentions the evening or night in IDFM's line reference but isn't classed as a night or evening bus, so the map shows it even when night and evening buses are not included: review add_bus_categories"
           notify "Broken external link" "Broken external link(s) on the site" \
-            "A link in site/_pages/ or site/_partials/ returns 404/410 or its domain no longer exists (the run's pytest log lists them)"
+            "A link in site/_pages/, site/_partials/ or src/contacts.json returns 404/410 or its domain no longer exists (the run's pytest log lists them)"
         env:
           GH_TOKEN: ${{ github.token }}
 

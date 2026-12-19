@@ -31,6 +31,9 @@ from prepare_data import (
     RAW_ACCESSIBILITY_TRAIN,
     RAW_ENTRANCE_RELATIONS,
     RAW_ENTRANCES,
+    RAW_LINE_REFERENCE,
+    RAW_OPERATORS,
+    RAW_STATIONS,
     RAW_STOP_RELATIONS,
     RAW_STOPS,
     STOP_AREA_PREFIX,
@@ -49,6 +52,9 @@ DATA_AVAILABLE = all(
         RAW_ENTRANCES,
         RAW_ENTRANCE_RELATIONS,
         RAW_STOP_RELATIONS,
+        RAW_LINE_REFERENCE,
+        RAW_STATIONS,
+        RAW_OPERATORS,
     )
 )
 skip_if_no_data = pytest.mark.skipif(
@@ -153,6 +159,9 @@ def test_train_accessibility_required_columns(df_accessibility_train):
         (RAW_ENTRANCES, {"accid", "accisentry", "accxespg2154", "accyespg2154"}),
         (RAW_ENTRANCE_RELATIONS, {"accid", "zdaid"}),
         (RAW_STOP_RELATIONS, {"arrid", "zdaid"}),
+        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode", "operatorname"}),
+        (RAW_STATIONS, {"id_ref_zda", "idrefligc", "exploitant"}),
+        (RAW_OPERATORS, {"operatorname", "phone", "email", "url", "furtherdetails"}),
     ],
     ids=lambda v: v.name if hasattr(v, "name") else "",
 )
@@ -287,8 +296,21 @@ def test_porte_des_lilas_line_11_is_accessible(gdf_stops, metro_accessibility):
 
 
 @skip_if_no_data
+def test_line_4_southern_stations_are_partial(gdf_stops, metro_accessibility):
+    """The three line 4 stations are matched by name: fails if IDFM renames
+    one, which would otherwise silently fall back to "false"."""
+    line_4 = gdf_stops[(gdf_stops["mode"] == "Metro") & (gdf_stops["route_long_name"] == "4")]
+    merged = line_4[["stop_id", "stop_name"]].merge(
+        metro_accessibility[metro_accessibility["route_long_name"] == "4"], on="stop_id"
+    )
+    partial = merged[merged["ArRAccessibility"] == "partial"]
+    assert set(partial["stop_name"]) == {"Mairie de Montrouge", "Barbara", "Bagneux - Lucie Aubrac"}
+    assert (partial["access_detail"] == "lift").all()
+
+
+@skip_if_no_data
 def test_metro_output_values_are_valid(metro_accessibility):
-    valid = {"true", "false"}
+    valid = {"true", "partial", "false"}
     unexpected = set(metro_accessibility["ArRAccessibility"].unique()) - valid
     assert not unexpected, f"Unexpected ArRAccessibility values in metro output: {unexpected}"
 
@@ -297,6 +319,21 @@ def test_metro_output_values_are_valid(metro_accessibility):
 def test_metro_output_columns(metro_accessibility):
     for col in ("stop_id", "route_long_name", "ArRAccessibility"):
         assert col in metro_accessibility.columns
+
+
+@skip_if_no_data
+def test_operators_all_have_contacts():
+    """Every line operator must have a row in liste-transporteurs.csv, joined
+    on operatorname, for its customer-service contacts. Warns (doesn't fail
+    — the CI workflow turns this into a GitHub issue) if one is missing, e.g.
+    a new operator or a renamed one: its lines would only get the IDFM
+    fallback contacts.
+    """
+    operators = set(pd.read_csv(RAW_LINE_REFERENCE, sep=";", usecols=["operatorname"])["operatorname"])
+    listed = set(pd.read_csv(RAW_OPERATORS, sep=";", usecols=["operatorname"])["operatorname"])
+    missing = operators - listed
+    if missing:
+        warnings.warn(f"Operators missing from liste-transporteurs.csv: {sorted(missing)}")
 
 
 @skip_if_no_data
@@ -465,6 +502,35 @@ def test_processed_stations_have_streetview_entrance(processed_stops, mode):
 
 
 @skip_if_no_processed
+@pytest.mark.parametrize(
+    "mode, line, stop_name, expected",
+    [
+        ("RER", "B", "Bourg-la-Reine", "RATP"),
+        ("RER", "B", "Aulnay-sous-Bois", "SNCF"),
+        ("RER", "B", "Saint-Michel Notre-Dame", "RATP"),
+        ("RER", "C", "Saint-Michel Notre-Dame", "SNCF"),
+        ("RER", "A", "La Défense", "RATP"),
+        ("Transilien", "L", "La Défense", "SNCF"),
+        ("RER", "A", "Cergy le Haut", "SNCF"),
+        ("Métro", "8", "Invalides", "RATP"),
+    ],
+)
+def test_processed_station_operator(processed_stops, mode, line, stop_name, expected):
+    """Stations are run by RATP or SNCF per line, whatever the line's
+    operator (RER A and B are listed as SNCF), and lines sharing a station
+    can differ. A wrong or null value means the join in add_station_operator
+    broke (e.g. IDFM changed an id format in emplacement-des-gares-idf.csv).
+    """
+    stop = processed_stops[
+        (processed_stops["mode"] == mode)
+        & (processed_stops["route_short_name"] == line)
+        & (processed_stops["stop_name"] == stop_name)
+    ]
+    assert not stop.empty, f"{mode} {line} {stop_name} not found"
+    assert set(stop["station_operator"]) == {expected}
+
+
+@skip_if_no_processed
 def test_processed_ter_termini_show_their_station_only(processed_stops):
     """Paris termini TER platforms ("Paris Montparnasse", unrated) are named
     differently from their station ("Gare Montparnasse", rated): only the station
@@ -545,13 +611,13 @@ def test_processed_chatelet_rer_statuses_per_line(processed_stops):
 
 
 @skip_if_no_processed
-def test_processed_access_detail_only_on_partial_trains(processed_stops):
-    """access_detail is set exactly on partial train/RER stops: every such
-    stop can say how to board, and no other stop claims a way to."""
+def test_processed_partial_trains_have_access_detail(processed_stops):
+    """Every partial train/RER stop says how to board (access_detail), so
+    the popup never shows "partly accessible" without explaining how."""
     is_train = processed_stops["mode"].isin(["RER", "Transilien", "TER"])
     is_partial = processed_stops["ArRAccessibility"] == "partial"
-    has_detail = processed_stops["access_detail"].notna()
-    assert (has_detail == (is_train & is_partial)).all()
+    missing = processed_stops[is_train & is_partial & processed_stops["access_detail"].isna()]
+    assert missing.empty, f"Partial train stops without access_detail: {sorted(set(missing['stop_name']))}"
 
 
 @skip_if_no_processed
@@ -570,4 +636,68 @@ def test_no_stop_mixes_accessible_and_inaccessible(processed_stops):
         warnings.warn(
             f"Stop mixing accessible and inaccessible lines: {len(both)} stop(s), "
             f"e.g. stop_id={both.index[0]!r}"
+        )
+
+
+@skip_if_no_processed
+def test_processed_operator_comes_from_reference(processed_lines):
+    """Bus 80's traces still say "RATP"; referentiel-des-lignes says "RATP
+    Cap Rive Droite". The old value back means the join in
+    prepare_lines broke (e.g. IDFM changed the line id format)."""
+    bus_80 = processed_lines[processed_lines["route_id"] == "IDFM:C01112"]
+    assert set(bus_80["operatorname"]) == {"RATP Cap Rive Droite"}
+
+
+@skip_if_no_processed
+def test_processed_bus_categories(processed_lines):
+    """add_bus_categories joins referentiel-des-lignes on the line id: checks
+    known lines on real data, so a broken join or a renamed sub-mode shows
+    up instead of night buses silently reappearing in the default view, or
+    labels silently disappearing."""
+    bus = processed_lines[processed_lines["mode"] == "Bus"]
+
+    def categories(name):
+        rows = bus.loc[bus["route_long_name"] == name, ["bus_period", "bus_service"]]
+        return set(rows.fillna("-").itertuples(index=False, name=None))
+
+    expected = {  # name: (bus_period, bus_service)
+        "N01": ("night", "-"), "N122": ("night", "-"),
+        "4251": ("night", "-"),  # nightBus, though its name doesn't say it
+        "Soir Poissy": ("evening", "on_demand"),
+        "Soir Sannois": ("evening", "-"),  # nightBus, but its name says "Soir"
+        "TàD Bassin Chellois": ("-", "on_demand"),
+        "N1": ("-", "airport"),  # ADP shuttle between CDG terminals
+        "TVM": ("-", "-"),
+    }
+    for name, category in expected.items():
+        assert categories(name) == {category}, f"{name} should be {category}"
+    night = (bus["bus_period"] == "night").sum()
+    assert night >= 40, f"Only {night} night bus lines — check the join with referentiel-des-lignes"
+
+
+@skip_if_no_data
+@skip_if_no_processed
+def test_no_unclassified_evening_or_night_bus(processed_lines):
+    """add_bus_categories reads IDFM codes, not wording. Warns (doesn't fail —
+    the CI workflow turns this into a GitHub issue) if a bus line on the map
+    mentions the evening or night in its name, notice title or group name
+    ("shortname_groupoflines") yet gets no bus_period: a new wording to
+    cover. On-demand lines are left out (e.g. "TàD Bassin Chellois - Matin
+    et Soir", which also runs in the morning): they are labelled as such.
+    """
+    text_columns = ["name_line", "notice_title", "shortname_groupoflines"]
+    reference = pd.read_csv(RAW_LINE_REFERENCE, sep=";", usecols=["id_line", *text_columns])
+    text = reference[text_columns].fillna("").agg(" ".join, axis=1)
+    mentions = text.str.contains(r"\b(?:soir|soirée|nuit|noctilien)\b", case=False)
+    suspect_ids = "IDFM:" + reference.loc[mentions, "id_line"]
+    bus = processed_lines[processed_lines["mode"] == "Bus"]
+    unclassified = bus[
+        bus["route_id"].isin(suspect_ids)
+        & bus["bus_period"].isna()
+        & (bus["bus_service"] != "on_demand")
+    ]
+    if not unclassified.empty:
+        warnings.warn(
+            f"Unclassified evening or night bus: {len(unclassified)} line(s), "
+            f"e.g. {unclassified['route_long_name'].iloc[0]!r} — review add_bus_categories"
         )

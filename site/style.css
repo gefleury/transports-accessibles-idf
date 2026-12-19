@@ -402,6 +402,12 @@ summary {
   padding: 2px;
 }
 
+/* A single value (dropdown.js), shown as the placeholder. */
+.multiselect-box.has-value .multiselect-input::placeholder,
+.multiselect-box.has-value .multiselect-placeholder {
+  color: #333;
+}
+
 /* Same colors as .deselect-button. */
 .tag {
   display: inline-flex;
@@ -443,6 +449,15 @@ summary {
   overflow-y: auto;
 }
 
+/* A box at the top of an open list, above the options (the Bus list's
+   night-bus box, sidebar.js). */
+.dropdown-toggle {
+  padding: 4px 6px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.9em;
+}
+
 .option {
   display: block;
   width: 100%;
@@ -459,6 +474,41 @@ summary {
 
 /* .active, not :hover: the highlight follows the mouse and the arrow keys
    (sidebar.js), the value Enter picks. */
+/* A section's heading in a list (the Bus list's day / evening / night), when
+   it has more than one: a grey band, not blue as the highlighted value, and
+   pinned to the top of the list while its section scrolls under it. */
+.options-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: #f0f0f0;
+  color: #444;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A line's service after its name (rebuildModeOptions in sidebar.js): grey, as
+   secondary to the name, and pill-shaped as the tags. Pushed to the right
+   edge, so the badges line up in a column. */
+.option:has(.option-badge) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.option-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: #f4f4f4;
+  color: #555;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .option.active,
 .option:focus-visible {
   background: #e3eef7;
@@ -1335,4 +1385,440 @@ summary {
   border: none;
   border-top: 2px solid #333;
   margin: 8px 0;
+}
+
+/* ── Problem report page (signaler-un-probleme.html) ───────────────────── */
+
+#report fieldset,
+#report .question {
+  border: none;
+  margin: 0 0 20px;
+  padding: 0;
+}
+
+#report legend,
+#report .question > label {
+  margin: 0 0 8px;
+  padding: 0;
+  font-weight: 600;
+  color: #0f3d6b;
+  cursor: default;
+}
+
+/* Answers a little apart: they're long, and wrap on phones. */
+#report .choices label {
+  align-items: flex-start;  /* the button on the first line */
+  margin: 0 0 8px;
+}
+
+#report .choices input[type="radio"] {
+  margin-top: 3px;
+}
+
+/* Radio buttons as the filter panel's checkboxes: fixed size, no browser
+   margins, 6px from their text (label). */
+#report input[type="radio"] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+/* Lists styled as the map's filter panel's (.multiselect-box): white,
+   grey border and ▾, grey prompt while nothing is chosen (required, so
+   :invalid then). */
+#report select {
+  width: 320px;
+  max-width: 100%;
+  padding: 6px 28px 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23333'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 6px;
+  color: #333;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+/* The lists' text a little smaller than the page's; 16px on touch screens,
+   where iPhones zoom into a field with smaller text when it's tapped. */
+#report select,
+#report .dropdown {
+  font-size: 14px;
+}
+
+@media (pointer: coarse) {
+  #report select,
+  #report .dropdown {
+    font-size: 16px;
+  }
+}
+
+/* The bus line list (dropdown.js), the same size as the other lists. */
+#report .dropdown {
+  width: 320px;
+  max-width: 100%;
+  margin: 0;
+}
+
+#report .multiselect-box {
+  min-height: 0;
+  padding: 4px 28px 4px 8px;  /* with its search field's 2px: the other lists' height */
+  font-size: inherit;
+}
+
+/* The same ▾ as the other lists, ▴ while open. */
+#report .multiselect-box::after {
+  content: "";
+  right: 9px;
+  width: 10px;
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23333'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+#report .dropdown.open .multiselect-box::after {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+/* The lists' text size, as the other lists' options. */
+#report .option,
+#report .options-heading {
+  font-size: inherit;
+}
+
+#report .options {
+  max-height: 280px;
+}
+
+#report select:invalid {
+  color: #888;
+}
+
+#report select option {
+  color: #333;
+}
+
+.contacts-title {
+  margin: 32px 0 0;
+  font-size: 22px;
+  color: #0f3d6b;
+}
+
+.contacts-title + .lead {
+  margin: 8px 0 0;
+}
+
+#contacts .tip {
+  margin: 4px 0 0;
+  color: #7a8ba1;
+  font-size: 14px;
+}
+
+/* Results: numbered steps, in the order to try them. */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+}
+
+.step {
+  position: relative;
+  margin: 22px 0;
+  padding-left: 42px;
+  counter-increment: step;
+}
+
+.step::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0f3d6b;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* The digit centered on its own height (cap height), not on the line's,
+   which depends on the font: some fonts (e.g. Segoe UI on Windows) sit
+   digits low. Browsers without text-box keep the flex centering above. */
+@supports (text-box: trim-both cap alphabetic) {
+  .step::before {
+    display: block;
+    box-sizing: border-box;
+    padding-top: calc((28px - 1cap) / 2);
+    text-align: center;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+.step h4 {
+  margin: 3px 0 8px;
+  font-size: 17px;
+  color: #0f3d6b;
+}
+
+/* In a step, one card per organisation, side by side when there is room. */
+.who-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.who-card {
+  padding: 4px 12px 4px;
+  border: 1px solid #e3eaf3;
+  border-radius: 8px;
+}
+
+.who-label {
+  margin: 6px 0 4px;
+  color: #7a8ba1;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.contact-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contact-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  color: #0f3d6b;
+  font-size: 15px;
+}
+
+.contact-row > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.contact-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-row a {
+  color: #0f3d6b;
+}
+
+.contact-value {
+  font-weight: 600;
+}
+
+/* A phone number on one line. */
+.contact-value,
+.contact-row a[href^="tel:"] {
+  white-space: nowrap;
+}
+
+.contact-note {
+  display: block;
+  color: #7a8ba1;
+  font-size: 13px;
+}
+
+.contact-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #eef2f7;
+  color: #44576b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.town-hall,
+.step-note {
+  margin: 0 0 12px;
+  color: #44576b;
+  font-size: 14px;
+}
+
+.social-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+}
+
+.social-who {
+  flex: 0 0 170px;
+  color: #44576b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Phones: whose accounts above their icons. */
+@media (max-width: 600px) {
+  .social-who {
+    flex-basis: 100%;
+  }
+}
+
+.social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #eef2f7;
+  color: #0f3d6b;
+}
+
+.social-link:hover,
+.social-link:focus-visible {
+  background: #0f3d6b;
+  color: #fff;
+}
+
+.social-link svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ── Problem report button on the map (app.js) ─────────────────────────
+   A white round button, like the zoom buttons' frame, that unfolds into a
+   white pill holding the link, like MapLibre's attribution control. */
+
+/* The face: light blue and navy (the site's colors) at rest, red when
+   hovered, focused or open. */
+.report-ctrl {
+  --report-top: #e3eef7;
+  --report-bottom: #c9d6e2;
+  --report-ink: #0f3d6b;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 32px;  /* a little bigger than the zoom buttons (29px): a circle looks smaller */
+  padding-left: 32px;
+  border-radius: 16px;
+}
+
+.report-ctrl.report-ctrl-open {
+  padding: 0 12px 0 38px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+}
+
+.report-ctrl button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+}
+
+/* Stays white when hovered (MapLibre greys its controls' buttons). */
+.report-ctrl button:not(:disabled):hover {
+  background: #fff;
+}
+
+.report-ctrl.report-ctrl-open button {
+  box-shadow: none;
+}
+
+.report-ctrl.report-ctrl-open,
+.report-ctrl button:hover,
+.report-ctrl button:focus-visible {
+  --report-top: #e53b2c;
+  --report-bottom: #f5a623;
+  --report-ink: #5a1a0e;
+}
+
+.report-face-top { stop-color: var(--report-top); }
+.report-face-bottom { stop-color: var(--report-bottom); }
+.report-features { stroke: var(--report-ink); }
+.report-eye { fill: var(--report-ink); }
+
+.report-face-top,
+.report-face-bottom,
+.report-features,
+.report-eye {
+  transition: stop-color 0.25s, stroke 0.25s, fill 0.25s;
+}
+
+/* The steam rises out of the button, above the face. */
+.report-ctrl svg {
+  overflow: visible;
+}
+
+.report-steam {
+  opacity: 0;
+}
+
+/* Hovered (or focused with the keyboard), the face lets off steam; tapped
+   on a touch screen, which has no hover, three times. Transform and
+   opacity only, which the browser animates without redrawing the page. */
+.report-ctrl-open .report-steam {
+  animation: report-steam 0.9s ease-out 3;
+}
+
+.report-ctrl button:hover .report-steam,
+.report-ctrl button:focus-visible .report-steam {
+  animation: report-steam 0.9s ease-out infinite;
+}
+
+@keyframes report-steam {
+  0% { opacity: 0; transform: translateY(3px); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+
+/* Less motion asked for in the system settings: still steam, no rising. */
+@media (prefers-reduced-motion: reduce) {
+  .report-ctrl-open .report-steam,
+  .report-ctrl button:hover .report-steam,
+  .report-ctrl button:focus-visible .report-steam {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.report-ctrl a {
+  color: rgba(0, 0, 0, 0.75);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.report-ctrl a:hover,
+.report-ctrl a:focus-visible {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Phones: a shorter link, still on one line, clear of the zoom buttons. */
+@media (max-width: 480px) {
+  .report-link-long {
+    display: none;
+  }
 }
