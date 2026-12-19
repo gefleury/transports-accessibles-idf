@@ -23,6 +23,7 @@ RAW_ENTRANCE_RELATIONS = Path("data/relations-acces.csv")
 RAW_STOP_RELATIONS = Path("data/relations.csv")
 RAW_LINE_REFERENCE = Path("data/referentiel-des-lignes.csv")
 RAW_STATIONS = Path("data/emplacement-des-gares-idf.csv")
+RAW_OPERATORS = Path("data/liste-transporteurs.csv")
 OUT_DIR = Path("data/processed")
 
 OUT_LINES = OUT_DIR / "lines.geojson"

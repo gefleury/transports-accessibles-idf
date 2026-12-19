@@ -1,7 +1,8 @@
 """External link check for the site's pages and footer.
 
 Collects every external link (href="http...") in the page sources
-(site/_pages/, site/_partials/) and requests it. Warns (doesn't fail — the
+(site/_pages/, site/_partials/), and every URL of the hand-written contacts
+(src/contacts.json), and requests it. Warns (doesn't fail — the
 CI workflow turns this into a GitHub issue) if any is clearly broken, so a
 dead link gets fixed without blocking a data update.
 
@@ -24,7 +25,9 @@ from pathlib import Path
 
 import pytest
 
-SITE_DIR = Path(__file__).resolve().parent.parent / "site"
+ROOT = Path(__file__).resolve().parent.parent
+SITE_DIR = ROOT / "site"
+CONTACTS = ROOT / "src" / "contacts.json"
 SOURCES = [*SITE_DIR.glob("_pages/*.html"), *SITE_DIR.glob("_partials/*.html")]
 BROKEN_STATUSES = {404, 410}
 
@@ -44,6 +47,7 @@ def external_links() -> list[str]:
     links = set()
     for path in SOURCES:
         links |= set(re.findall(r'href="(https?://[^"]+)"', path.read_text()))
+    links |= set(re.findall(r'"(https?://[^"]+)"', CONTACTS.read_text()))
     return sorted(links)
 
 

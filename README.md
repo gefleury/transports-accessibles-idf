@@ -32,6 +32,7 @@ Télécharger les données, les préparer, puis générer les "tuiles" et les pa
 ```bash
 python src/download_data.py
 python src/prepare_data.py
+python src/build_contacts.py
 python src/build_tiles.py   # nécessite tippecanoe
 python src/build_site.py
 ```
@@ -57,6 +58,7 @@ Données fournies par [Île-de-France Mobilités](https://data.iledefrance-mobil
   - [Rattachement des entrées à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations-acces/information/) (Licence Ouverte)
   - [Rattachement des quais et arrêts à leur gare ou station](https://data.iledefrance-mobilites.fr/explore/dataset/relations/information/) (Licence Ouverte)
   - [Gares et stations du réseau ferré par ligne](https://data.iledefrance-mobilites.fr/explore/dataset/emplacement-des-gares-idf/information/) (Licence Ouverte)
+  - [Liste des transporteurs](https://data.iledefrance-mobilites.fr/explore/dataset/liste-transporteurs/information/) (Licence Ouverte)
 - Données d'accessibilité :
   - [Accessibilité des arrêts bus](https://data.iledefrance-mobilites.fr/explore/dataset/sdap-arrets-associes/information/) (ODbL)
   - [Accessibilité en gare](https://data.iledefrance-mobilites.fr/explore/dataset/accessibilite-en-gare/information/) (Licence Ouverte)

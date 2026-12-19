@@ -1,0 +1,395 @@
+{
+  "checked": "2026-12-19",
+  "groups": {
+    "RATP": {
+      "accessibility": [
+        {
+          "kind": "form",
+          "label": "Formulaire de signalement d'un problème d'accessibilité (RATP)",
+          "value": "https://centrederelationclientsratp.typeform.com/to/YE0JRWcR?typeform-source=www.ratp.fr"
+        },
+        {
+          "kind": "email",
+          "label": "Mission Accessibilité de la RATP",
+          "value": "mission.accessibilite@ratp.fr"
+        }
+      ],
+      "general": [
+        {
+          "kind": "phone",
+          "label": "Service client RATP",
+          "value": "3424"
+        }
+      ]
+    },
+    "SNCF": {
+      "accessibility": [
+        {
+          "kind": "phone",
+          "label": "Ligne d'Urgence Accessibilité de SNCF Gares & Connexions, pour un problème le jour du voyage (24h sur 24, 7j/7)",
+          "value": "09 72 72 00 65"
+        },
+        {
+          "kind": "form",
+          "label": "Formulaire de contact SNCF Gares & Connexions (choisir « Concerne la gare, ses services et ses commerces », puis « Assistance aux personnes en situation de handicap et personnes à mobilité réduite »)",
+          "value": "https://www.garesetconnexions.sncf/fr/contacts?typology=96803"
+        }
+      ],
+      "general": [
+        {
+          "kind": "form",
+          "label": "Nous contacter (Transilien)",
+          "value": "https://www.transilien.com/fr/nous-contacter"
+        }
+      ]
+    }
+  },
+  "fallback": {
+    "accessibility": [
+      {
+        "kind": "phone",
+        "label": "Infomobi, service d'aide aux déplacements des personnes à mobilité réduite d’Île-de-France Mobilités (7h à 22h, 7j/7)",
+        "value": "09 70 81 83 85"
+      }
+    ],
+    "general": [
+      {
+        "kind": "form",
+        "label": "Nous écrire (Île-de-France Mobilités)",
+        "value": "https://www.iledefrance-mobilites.fr/aide-et-contacts/nous-ecrire"
+      },
+      {
+        "kind": "phone",
+        "label": "Île-de-France Mobilités (appel gratuit)",
+        "value": "0800 10 20 20"
+      },
+      {
+        "kind": "social",
+        "label": "Île-de-France Mobilités sur X",
+        "value": "https://x.com/IDFmobilites"
+      },
+      {
+        "kind": "social",
+        "label": "Île-de-France Mobilités sur Facebook",
+        "value": "https://www.facebook.com/iledefrancemobilites/"
+      },
+      {
+        "kind": "social",
+        "label": "Île-de-France Mobilités sur Instagram",
+        "value": "https://www.instagram.com/idfmobilites/"
+      }
+    ]
+  },
+  "operator_groups": {
+    "RATP": "RATP",
+    "RD ": "RATP",
+    "STRETTO": "RATP",
+    "SNCF": "SNCF"
+  },
+  "social": {
+    "RATP": [
+      {
+        "network": "Facebook",
+        "url": "https://www.facebook.com/RATPofficiel"
+      },
+      {
+        "network": "Instagram",
+        "url": "https://www.instagram.com/ratp/"
+      },
+      {
+        "network": "TikTok",
+        "url": "https://www.tiktok.com/@ratpofficiel"
+      },
+      {
+        "network": "YouTube",
+        "url": "https://www.youtube.com/user/ratp"
+      },
+      {
+        "network": "LinkedIn",
+        "url": "https://www.linkedin.com/company/ratp"
+      }
+    ],
+    "SNCF": [
+      {
+        "network": "Facebook",
+        "url": "https://www.facebook.com/SNCFVoyageurs/"
+      },
+      {
+        "network": "TikTok",
+        "url": "https://www.tiktok.com/@sncfvoyageurs"
+      }
+    ]
+  },
+  "line_social": {
+    "Métro 1": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne1_RATP"
+      }
+    ],
+    "Métro 2": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne2_RATP"
+      }
+    ],
+    "Métro 3": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne3_RATP"
+      }
+    ],
+    "Métro 3B": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne3_RATP"
+      }
+    ],
+    "Métro 4": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne4_RATP"
+      }
+    ],
+    "Métro 5": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne5_RATP"
+      }
+    ],
+    "Métro 6": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne6_RATP"
+      }
+    ],
+    "Métro 7": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne7_RATP"
+      }
+    ],
+    "Métro 7B": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne7_RATP"
+      }
+    ],
+    "Métro 8": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne8_RATP"
+      }
+    ],
+    "Métro 9": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne9_RATP"
+      }
+    ],
+    "Métro 10": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne10_RATP"
+      }
+    ],
+    "Métro 11": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne11_RATP"
+      }
+    ],
+    "Métro 12": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne12_RATP"
+      }
+    ],
+    "Métro 13": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne13_RATP"
+      }
+    ],
+    "Métro 14": [
+      {
+        "network": "X",
+        "url": "https://x.com/Ligne14_RATP"
+      }
+    ],
+    "RER A": [
+      {
+        "network": "X",
+        "url": "https://x.com/RERA_RATP"
+      }
+    ],
+    "RER B": [
+      {
+        "network": "X",
+        "url": "https://x.com/RERB"
+      }
+    ],
+    "RER C": [
+      {
+        "network": "X",
+        "url": "https://x.com/RERC_SNCF"
+      }
+    ],
+    "RER D": [
+      {
+        "network": "X",
+        "url": "https://x.com/RERD_SNCF"
+      }
+    ],
+    "RER E": [
+      {
+        "network": "X",
+        "url": "https://x.com/RERE_SNCF"
+      }
+    ],
+    "Transilien H": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneH_SNCF"
+      }
+    ],
+    "Transilien J": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneJ_SNCF"
+      }
+    ],
+    "Transilien K": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneK_SNCF"
+      }
+    ],
+    "Transilien L": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneL_SNCF"
+      }
+    ],
+    "Transilien N": [
+      {
+        "network": "X",
+        "url": "https://x.com/LignesNetU_SNCF"
+      }
+    ],
+    "Transilien P": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneP_SNCF"
+      }
+    ],
+    "Transilien R": [
+      {
+        "network": "X",
+        "url": "https://x.com/LigneR_SNCF"
+      }
+    ],
+    "Transilien U": [
+      {
+        "network": "X",
+        "url": "https://x.com/LignesNetU_SNCF"
+      }
+    ],
+    "Transilien V": [
+      {
+        "network": "X",
+        "url": "https://x.com/LIGNEV_SNCF"
+      }
+    ],
+    "Tramway T1": [
+      {
+        "network": "X",
+        "url": "https://x.com/T1_RATP"
+      }
+    ],
+    "Tramway T2": [
+      {
+        "network": "X",
+        "url": "https://x.com/T2_RATP"
+      }
+    ],
+    "Tramway T3a": [
+      {
+        "network": "X",
+        "url": "https://x.com/T3a_RATP"
+      }
+    ],
+    "Tramway T3b": [
+      {
+        "network": "X",
+        "url": "https://x.com/T3b_RATP"
+      }
+    ],
+    "Tramway T4": [
+      {
+        "network": "X",
+        "url": "https://x.com/T4_IDFM"
+      }
+    ],
+    "Tramway T5": [
+      {
+        "network": "X",
+        "url": "https://x.com/T5_RATP"
+      }
+    ],
+    "Tramway T6": [
+      {
+        "network": "X",
+        "url": "https://x.com/T6_RATP"
+      }
+    ],
+    "Tramway T7": [
+      {
+        "network": "X",
+        "url": "https://x.com/T7_RATP"
+      }
+    ],
+    "Tramway T8": [
+      {
+        "network": "X",
+        "url": "https://x.com/T8_RATP"
+      }
+    ],
+    "Tramway T9": [
+      {
+        "network": "X",
+        "url": "https://x.com/T9_IDFM"
+      }
+    ],
+    "Tramway T10": [
+      {
+        "network": "X",
+        "url": "https://x.com/T10_IDFM_"
+      }
+    ],
+    "Tramway T11": [
+      {
+        "network": "X",
+        "url": "https://x.com/T11_IDFM"
+      }
+    ],
+    "Tramway T12": [
+      {
+        "network": "X",
+        "url": "https://x.com/T12_IDFM"
+      }
+    ],
+    "Tramway T13": [
+      {
+        "network": "X",
+        "url": "https://x.com/T13_IDFM"
+      }
+    ],
+    "Tramway T14": [
+      {
+        "network": "X",
+        "url": "https://x.com/T14_IDFM"
+      }
+    ]
+  }
+}

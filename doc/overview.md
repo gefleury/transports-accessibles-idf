@@ -10,6 +10,8 @@ Pour lancer le projet en local : voir [README.md](../README.md).
 src/                  Pipeline de données (production)
   download_data.py      télécharge les fichiers bruts depuis l'API IDFM
   prepare_data.py         nettoie et joint les données -> data/processed/
+  build_contacts.py       contacts par ligne et par gare -> site/data/contacts.json
+  contacts.json           contacts écrits à la main (lus par build_contacts.py)
   build_tiles.py           génère les tuiles vectorielles -> site/data/
   build_site.py            assemble les pages HTML -> site/*.html
 
@@ -17,7 +19,7 @@ site/                 Frontend statique, servi tel quel par GitHub Pages
   style.css, *.js        édités directement, pas de build
   _pages/, _partials/    source des pages HTML (gabarits + en-tête/pied partagés)
   *.html                 généré par build_site.py (gitignored)
-  data/                  généré par build_tiles.py (gitignored)
+  data/                  généré par build_tiles.py et build_contacts.py (gitignored)
 
 tests/                Tests pytest (pipeline de données + tests dans le navigateur : filtres, popup)
 

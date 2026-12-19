@@ -66,6 +66,12 @@ DATASETS = [
         "csv",
         DATA_DIR / "emplacement-des-gares-idf.csv",
     ),
+    # Operators' customer-service contacts (phone, email or form, X account).
+    (
+        "liste-transporteurs",
+        "csv",
+        DATA_DIR / "liste-transporteurs.csv",
+    ),
 ]
 
 

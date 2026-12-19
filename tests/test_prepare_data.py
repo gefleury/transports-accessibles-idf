@@ -32,6 +32,7 @@ from prepare_data import (
     RAW_ENTRANCE_RELATIONS,
     RAW_ENTRANCES,
     RAW_LINE_REFERENCE,
+    RAW_OPERATORS,
     RAW_STATIONS,
     RAW_STOP_RELATIONS,
     RAW_STOPS,
@@ -53,6 +54,7 @@ DATA_AVAILABLE = all(
         RAW_STOP_RELATIONS,
         RAW_LINE_REFERENCE,
         RAW_STATIONS,
+        RAW_OPERATORS,
     )
 )
 skip_if_no_data = pytest.mark.skipif(
@@ -159,6 +161,7 @@ def test_train_accessibility_required_columns(df_accessibility_train):
         (RAW_STOP_RELATIONS, {"arrid", "zdaid"}),
         (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode", "operatorname"}),
         (RAW_STATIONS, {"id_ref_zda", "idrefligc", "exploitant"}),
+        (RAW_OPERATORS, {"operatorname", "phone", "email", "url", "furtherdetails"}),
     ],
     ids=lambda v: v.name if hasattr(v, "name") else "",
 )
@@ -316,6 +319,21 @@ def test_metro_output_values_are_valid(metro_accessibility):
 def test_metro_output_columns(metro_accessibility):
     for col in ("stop_id", "route_long_name", "ArRAccessibility"):
         assert col in metro_accessibility.columns
+
+
+@skip_if_no_data
+def test_operators_all_have_contacts():
+    """Every line operator must have a row in liste-transporteurs.csv, joined
+    on operatorname, for its customer-service contacts. Warns (doesn't fail
+    — the CI workflow turns this into a GitHub issue) if one is missing, e.g.
+    a new operator or a renamed one: its lines would only get the IDFM
+    fallback contacts.
+    """
+    operators = set(pd.read_csv(RAW_LINE_REFERENCE, sep=";", usecols=["operatorname"])["operatorname"])
+    listed = set(pd.read_csv(RAW_OPERATORS, sep=";", usecols=["operatorname"])["operatorname"])
+    missing = operators - listed
+    if missing:
+        warnings.warn(f"Operators missing from liste-transporteurs.csv: {sorted(missing)}")
 
 
 @skip_if_no_data
