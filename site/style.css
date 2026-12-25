@@ -1699,29 +1699,29 @@ summary {
 
 /* ── Problem report button on the map (app.js) ─────────────────────────
    A white round button, like the zoom buttons' frame, that unfolds into a
-   white pill holding the link, like MapLibre's attribution control. */
+   white pill, like MapLibre's attribution control (mouse and keyboard
+   only). The whole of it is one link. */
 
-/* The face: light blue and navy (the site's colors) at rest, red when
-   hovered, focused or open. */
+/* The face: light blue and navy (the site's colors) at rest. */
 .report-ctrl {
   --report-top: #e3eef7;
   --report-bottom: #c9d6e2;
   --report-ink: #0f3d6b;
+}
+
+.report-ctrl a {
   position: relative;
   display: flex;
   align-items: center;
   min-height: 32px;  /* a little bigger than the zoom buttons (29px): a circle looks smaller */
   padding-left: 32px;
   border-radius: 16px;
+  color: rgba(0, 0, 0, 0.75);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.report-ctrl.report-ctrl-open {
-  padding: 0 12px 0 38px;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
-}
-
-.report-ctrl button {
+.report-icon {
   position: absolute;
   top: 0;
   left: 0;
@@ -1730,29 +1730,34 @@ summary {
   justify-content: center;
   width: 32px;
   height: 32px;
-  padding: 0;
-  border: 0;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
 }
 
-/* Stays white when hovered (MapLibre greys its controls' buttons). */
-.report-ctrl button:not(:disabled):hover {
-  background: #fff;
+.report-label {
+  display: none;
 }
 
-.report-ctrl.report-ctrl-open button {
-  box-shadow: none;
-}
-
-.report-ctrl.report-ctrl-open,
-.report-ctrl button:hover,
-.report-ctrl button:focus-visible {
+/* Red when hovered, focused or tapped (report-ctrl-tapped, set in app.js
+   until the page changes). */
+.report-ctrl a:is(:hover, :focus-visible),
+.report-ctrl-tapped a {
   --report-top: #e53b2c;
   --report-bottom: #f5a623;
   --report-ink: #5a1a0e;
+}
+
+/* Unfolded into an info bubble only with a mouse or the keyboard: on a
+   touch screen, the tap already opens the page. */
+@media (hover: hover) {
+  .report-ctrl a:is(:hover, :focus-visible) {
+    padding: 0 12px 0 38px;
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+  }
+  .report-ctrl a:is(:hover, :focus-visible) .report-icon { box-shadow: none; }
+  .report-ctrl a:is(:hover, :focus-visible) .report-label { display: inline; }
 }
 
 .report-face-top { stop-color: var(--report-top); }
@@ -1776,16 +1781,17 @@ summary {
   opacity: 0;
 }
 
-/* Hovered (or focused with the keyboard), the face lets off steam; tapped
-   on a touch screen, which has no hover, three times. Transform and
+/* Hovered or focused, the face lets off steam; tapped on a touch screen,
+   one puff before the page changes (800 ms in app.js). Transform and
    opacity only, which the browser animates without redrawing the page. */
-.report-ctrl-open .report-steam {
-  animation: report-steam 0.9s ease-out 3;
+.report-ctrl-tapped .report-steam {
+  animation: report-steam 0.8s ease-out;
 }
 
-.report-ctrl button:hover .report-steam,
-.report-ctrl button:focus-visible .report-steam {
-  animation: report-steam 0.9s ease-out infinite;
+@media (hover: hover) {
+  .report-ctrl a:is(:hover, :focus-visible) .report-steam {
+    animation: report-steam 0.8s ease-out infinite;
+  }
 }
 
 @keyframes report-steam {
@@ -1796,27 +1802,13 @@ summary {
 
 /* Less motion asked for in the system settings: still steam, no rising. */
 @media (prefers-reduced-motion: reduce) {
-  .report-ctrl-open .report-steam,
-  .report-ctrl button:hover .report-steam,
-  .report-ctrl button:focus-visible .report-steam {
+  .report-ctrl a:is(:hover, :focus-visible) .report-steam {
     animation: none;
     opacity: 1;
   }
 }
 
-.report-ctrl a {
-  color: rgba(0, 0, 0, 0.75);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.report-ctrl a:hover,
-.report-ctrl a:focus-visible {
-  color: inherit;
-  text-decoration: underline;
-}
-
-/* Phones: a shorter link, still on one line, clear of the zoom buttons. */
+/* Phones: a shorter label, still on one line, clear of the zoom buttons. */
 @media (max-width: 480px) {
   .report-link-long {
     display: none;
