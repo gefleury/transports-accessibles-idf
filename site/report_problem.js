@@ -289,14 +289,17 @@ function contactCards(sources, key) {
 }
 
 // Who to contact first, in a sentence, e.g. "La RATP exploite cette ligne :
-// c'est le contact le plus direct." Operators without any contact, of their
-// own or of their group, are left out.
+// c'est le contact le plus direct." An operator's group is named when its
+// name doesn't say it ("RD Saclay (groupe RATP)", not "RATP Cap Rive Droite
+// (groupe RATP)"), since the group's contacts come first. Operators without
+// any contact, of their own or of their group, are left out.
 function operatorsSentence(names, place) {
   const named = [];
   for (const name of names) {
     const operator = CONTACTS.operators[name] ?? {};
     if (!ownContacts(operator).length && !CONTACTS.groups[operator.group]) continue;
-    named.push([ARTICLES[name] ? `${ARTICLES[name]} ` : "", element("strong", "operator-name", name)]);
+    const group = operator.group && !name.includes(operator.group) ? ` (groupe ${operator.group})` : "";
+    named.push([ARTICLES[name] ? `${ARTICLES[name]} ` : "", element("strong", "operator-name", name), group]);
   }
   if (!named.length) return null;
   const several = named.length > 1;

@@ -29,7 +29,8 @@ def test_build_operators():
             "operatorname": "RATP Cap Rive Droite",
             "phone": "0800 10 20 20",  # IDFM's number: in the fallback
             "email": "https://www.iledefrance-mobilites.fr/aide-et-contacts/nous-ecrire",
-            "url": "https://www.iledefrance-mobilites.fr/actualites",  # not the network's page
+            # An IDFM page, even a network's: it says nothing useful.
+            "url": "https://www.iledefrance-mobilites.fr/actualites/locales/rive-droite",
         },
         {"operatorname": "RATP", "phone": "34 24"},  # its group's number
         {  # a form on the same website as its group's
