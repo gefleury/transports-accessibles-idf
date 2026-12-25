@@ -56,7 +56,6 @@ def prepare_lines(
       buses 64 and 80 still say "RATP" instead of "RATP Cap Rive Gauche" and
       "RATP Cap Rive Droite"), so it is only kept for lines missing from the
       reference.
-    - Drops SNCF bus lines: all replacement lines.
     - route_color: adds the missing "#" prefix.
     - mode: taken from the stops (one per line), normalised by map_mode.
     """
@@ -79,9 +78,6 @@ def prepare_lines(
         .assign(
             operatorname=lambda df: df["route_id"].map(operator).fillna(df["operatorname"])
         )
-        # Drop SNCF bus lines: all replacement lines (type REPLACEMENT_LINE_TYPE
-        # in referentiel-des-lignes), not shown on the map
-        .loc[lambda df: ~((df["route_type"] == "Bus") & (df["operatorname"] == "SNCF"))]
         # Normalise route_color: source has no '#' prefix
         .assign(
             route_color=lambda df: df["route_color"].apply(
