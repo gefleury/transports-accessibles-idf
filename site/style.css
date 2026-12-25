@@ -450,12 +450,19 @@ summary {
 }
 
 /* A box at the top of an open list, above the options (the Bus list's
-   night-bus box, sidebar.js). */
+   night-bus and replacement-bus boxes, sidebar.js). Two boxes share one
+   line under them. */
 .dropdown-toggle {
   padding: 4px 6px 6px;
   margin-bottom: 4px;
   border-bottom: 1px solid #ddd;
   font-size: 0.9em;
+}
+
+.dropdown-toggle:has(+ .dropdown-toggle) {
+  padding-bottom: 2px;
+  margin-bottom: 0;
+  border-bottom: none;
 }
 
 .option {
@@ -474,9 +481,10 @@ summary {
 
 /* .active, not :hover: the highlight follows the mouse and the arrow keys
    (sidebar.js), the value Enter picks. */
-/* A section's heading in a list (the Bus list's day / evening / night), when
-   it has more than one: a grey band, not blue as the highlighted value, and
-   pinned to the top of the list while its section scrolls under it. */
+/* A section's heading in a list (the Bus list's day / evening / night /
+   replacement), when it has more than one: a grey band, not blue as the
+   highlighted value, and pinned to the top of the list while its section
+   (.options-section, dropdown.js) scrolls under it. */
 .options-heading {
   position: sticky;
   top: 0;

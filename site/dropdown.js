@@ -14,9 +14,13 @@ const foldForSearch = text => text.normalize("NFD").replace(/[̀-ͯ]/g, "")
 // finds Créteil, not Vaucresson.
 const startsAWord = (text, query) => ` ${text}`.includes(` ${query}`);
 
-// The sections of a bus line list, by lines.json's bus_period (null: day).
-const BUS_PERIODS = { day: "Bus de jour", evening: "Bus de soirée", night: "Bus de nuit" };
-const busPeriod = line => BUS_PERIODS[line.bus_period ?? "day"];
+// The sections of a bus line list: by time of day (lines.json's bus_period,
+// null: day), replacement buses (bus_type) last.
+const BUS_SECTIONS = {
+  day: "Bus de jour", evening: "Bus de soirée", night: "Bus de nuit", replacement: "Bus de substitution",
+};
+const busSection = line =>
+  BUS_SECTIONS[line.bus_type === "replacement" ? "replacement" : line.bus_period ?? "day"];
 
 // The lines' names in a list, by route_id: a name shared by several of
 // them is followed by what tells each apart (lines.json's name_detail),
@@ -62,8 +66,8 @@ document.addEventListener("keydown", e => {
 // one value at most: shown as plain text in the box, not as a tag, and
 // replaced by the next pick, which closes the list (a bus line on the
 // problem report page). A
-// separator (HTML), if any, is shown between tags. A header element, if
-// any, sits at the top of the open list (the Bus list's night-bus box);
+// separator (HTML), if any, is shown between tags. A header element or
+// fragment, if any, sits at the top of the open list (the Bus list's boxes);
 // open: true opens the list at once, when it's rebuilt from inside it.
 function makeMultiSelect(container, values, selectionSet, onChange,
                          { placeholder, labelOf = value => value, badgeOf = () => null,
@@ -197,7 +201,7 @@ function makeMultiSelect(container, values, selectionSet, onChange,
     shown = groups.length
       ? groups.flatMap(group => ranked.filter(v => groupOf(v) === group))
       : ranked;
-    list.replaceChildren(...shown.flatMap((value, i) => {
+    const options = shown.map((value, i) => {
       const option = document.createElement("button");
       option.type = "button";
       option.className = "option";
@@ -213,12 +217,21 @@ function makeMultiSelect(container, values, selectionSet, onChange,
       // mousemove, not mouseenter: the list scrolling under a still mouse
       // (arrow keys) mustn't take the highlight.
       option.addEventListener("mousemove", () => setActive(i));
-      const group = groupOf(value);
-      if (!groups.length || (i > 0 && groupOf(shown[i - 1]) === group)) return [option];
+      return option;
+    });
+    // With groups, each section in its own block: its heading, pinned while
+    // the section scrolls under it, is then pushed away by the next one
+    // instead of piling up under it.
+    list.replaceChildren(...!groups.length ? options : groups.flatMap(group => {
+      const inGroup = options.filter((_, i) => groupOf(shown[i]) === group);
+      if (!inGroup.length) return [];
+      const section = document.createElement("div");
+      section.className = "options-section";
       const heading = document.createElement("div");
       heading.className = "options-heading";
       heading.textContent = group;
-      return [heading, option];
+      section.append(heading, ...inGroup);
+      return [section];
     }));
     if (!ranked.length) {
       list.innerHTML = `<div class="no-results">${query ? "Aucun résultat" : "Tout est sélectionné"}</div>`;

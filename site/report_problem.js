@@ -4,7 +4,7 @@
 // Data: site/data/contacts.json (src/build_contacts.py) for the contacts,
 // and site/data/lines.json (src/build_tiles.py) for the lines' names and
 // modes.
-// Uses: collator, BUS_PERIODS, busPeriod, lineLabels, makeMultiSelect (dropdown.js).
+// Uses: collator, BUS_SECTIONS, busSection, lineLabels, makeMultiSelect (dropdown.js).
 
 const MODES = ["Métro", "RER", "Tramway", "Transilien", "TER", "Bus", "Navette aéroport", "Autre"];
 // Where the problem is, asked only where it changes whom to contact: on
@@ -83,7 +83,7 @@ function pickMode(mode) {
   }
   const labels = [...byLabel.keys()].sort(collator.compare);
   // Bus lines, too many to scroll through, in a list that can be typed into
-  // (on phones too), by time of day as on the map.
+  // (on phones too), in sections as on the map (replacement buses too).
   const isBus = mode === "Bus";
   $("line").hidden = isBus;
   $("bus-line").hidden = !isBus;
@@ -92,8 +92,8 @@ function pickMode(mode) {
     makeMultiSelect($("bus-line"), labels, picked,
       () => pickLine(byLabel.get([...picked][0])?.route_id ?? null), {
         placeholder: "Choisir ou taper un numéro de ligne",
-        groups: Object.values(BUS_PERIODS),
-        groupOf: label => busPeriod(byLabel.get(label)),
+        groups: Object.values(BUS_SECTIONS),
+        groupOf: label => busSection(byLabel.get(label)),
         wordStart: true,
         single: true,
       });

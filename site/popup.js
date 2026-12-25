@@ -195,6 +195,7 @@ function modeName(mode, routeId) {
   const line = LINES.find(l => l.route_id === routeId);
   if (!line) return mode;
   if (line.bus_service === "airport") return "Bus aéroport";
+  if (line.bus_type === "replacement") return "Bus de substitution";
   const period = { evening: " de soirée", night: " de nuit" }[line.bus_period] ?? "";
   const seasonal = line.bus_type === "seasonal" ? " saisonnier" : "";
   return `Bus${seasonal}${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;

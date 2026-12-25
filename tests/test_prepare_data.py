@@ -668,6 +668,7 @@ def test_processed_bus_categories(processed_lines):
         "TàD Bassin Chellois": ("-", "on_demand", "-"),
         "N1": ("-", "airport", "-"),  # ADP shuttle between CDG terminals
         "4407": ("-", "-", "seasonal"),
+        "Remplacement Tram T1": ("-", "-", "replacement"),
         "TVM": ("-", "-", "-"),
     }
     for name, category in expected.items():

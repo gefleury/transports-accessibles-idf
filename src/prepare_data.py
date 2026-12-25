@@ -124,10 +124,14 @@ def add_bus_categories(
     - "airport": transportsubmode "airportLinkBus" (ADP's N1 and N2,
       Magical Shuttle).
 
-    bus_type: the line's type, which the sidebar badges too.
+    bus_type: the line's type.
 
     - "seasonal": type "SEASONAL_LINE_TYPE", runs only part of the year
-      (which part, the data doesn't say), e.g. 4407.
+      (which part, the data doesn't say), e.g. 4407. The sidebar badges it.
+    - "replacement": type "REPLACEMENT_LINE_TYPE" ("Remplacement Tram T1"…),
+      runs only during works on the rail line it replaces, though its status
+      is "active" all year. The sidebar lists it in its own section, hidden
+      by default.
     """
     reference = df_line_reference.assign(route_id="IDFM:" + df_line_reference["id_line"])
     columns = ["shortname_line", "transportsubmode", "type"]
@@ -142,7 +146,11 @@ def add_bus_categories(
     enriched["bus_service"] = submode.map(
         {"demandAndResponseBus": "on_demand", "airportLinkBus": "airport"}
     )
-    enriched["bus_type"] = enriched["type"].where(is_bus).map({"SEASONAL_LINE_TYPE": "seasonal"})
+    enriched["bus_type"] = (
+        enriched["type"]
+        .where(is_bus)
+        .map({"SEASONAL_LINE_TYPE": "seasonal", "REPLACEMENT_LINE_TYPE": "replacement"})
+    )
     enriched = enriched.drop(columns=columns)
     return gpd.GeoDataFrame(enriched, geometry="geometry", crs=lines.crs)
 
