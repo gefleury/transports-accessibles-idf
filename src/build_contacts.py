@@ -16,7 +16,9 @@ Merges three sources:
     split, and its social network accounts ("social");
   - operator_groups: operator name prefix → group;
   - shared_lines: "<mode> <line name>" → the operators that run its trains
-    (RER A and B: RATP and SNCF, while referentiel-des-lignes names one);
+    or buses (RER A and B and their replacement buses: SNCF in
+    referentiel-des-lignes's operatorname, RATP in its
+    additionaloperators, which we don't read);
   - social: operator name → extra social network accounts, as
     {network, url};
   - line_social: "<mode> <line name>" (e.g. "Métro 1", "RER A") → the
@@ -33,7 +35,8 @@ Output (site/data/contacts.json):
   copied from src/contacts.json;
 - operators: operator name → {group, phone, email, form, website, social},
   for every operator of our lines and stations; missing values left out;
-  website only if there is no phone, email or form;
+  website only if there is no phone, email or form, and never an IDFM page
+  (its home, news or generic network pages say nothing useful);
 - lines: line id → operator;
 - line_social: line id → the line's own social network accounts;
 - shared_lines: line id → the operators that run its trains;
@@ -60,9 +63,6 @@ HANDWRITTEN = Path("src/contacts.json")
 OUT_PATH = Path("site/data/contacts.json")
 
 IDFM_HOST = "www.iledefrance-mobilites.fr"
-# A network's page on the IDFM website (other IDFM URLs are its home or news
-# pages, which say nothing about the network).
-IDFM_NETWORK_PAGE = re.compile(r"/actualites/locales/[^/]+")
 SOCIAL_NETWORKS = {"x.com": "X", "twitter.com": "X"}
 
 
@@ -90,7 +90,8 @@ def social_network(url: str) -> str:
 def operator_contacts(row: dict, shown: list[dict]) -> dict:
     """Contacts of one liste-transporteurs row, without those already shown
     (shown: hand-written contacts): same phone number, or a form on the same
-    website. Its website only if no phone, email or form is left.
+    website. Its website only if no phone, email or form is left, and if not
+    on the IDFM website.
 
     Its "email" column holds either an email address or a form URL.
     """
@@ -109,9 +110,8 @@ def operator_contacts(row: dict, shown: list[dict]) -> dict:
     website = clean(row.get("url"))
     if website and not website.startswith("http"):
         website = "https://" + website
-    if website and not contacts:  # a home page: only if there is nothing else
-        if not is_idfm(website) or IDFM_NETWORK_PAGE.search(website):
-            contacts["website"] = website
+    if website and not contacts and not is_idfm(website):  # a home page: only if nothing else
+        contacts["website"] = website
     social = clean(row.get("furtherdetails"))
     if social:
         contacts["social"] = [{"network": social_network(social), "url": social}]
@@ -145,10 +145,14 @@ def build_operators(names: set[str], rows: list[dict], handwritten: dict) -> dic
 
 
 def by_line_id(by_name: dict[str, list], lines: list[dict]) -> dict:
-    """The same values keyed by line id instead of "<mode> <line name>"
-    (names matching no line are left out)."""
-    ids = {f"{line['mode']} {line['route_long_name']}": line["route_id"] for line in lines}
-    return {ids[name]: value for name, value in by_name.items() if name in ids}
+    """The same values keyed by line id instead of "<mode> <line name>":
+    for every line of that name (e.g. both "Remplacement RER B", north and
+    south). Names matching no line are left out."""
+    return {
+        line["route_id"]: by_name[name]
+        for line in lines
+        if (name := f"{line['mode']} {line['route_long_name']}") in by_name
+    }
 
 
 def station_operators(stops: list[dict], line_operator: dict[str, str]) -> dict:

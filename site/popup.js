@@ -2,7 +2,7 @@
 // tap), the map notice and the "Revenir à la vue d'ensemble" button, and
 // Street View links.
 // Uses: map, stopsMinzoom, ACCESS_COLORS, ACCESS_LABELS (app.js);
-// selectedAccess (sidebar.js); setHighlight (highlight.js).
+// selectedAccess, shownLineCount (sidebar.js); setHighlight (highlight.js).
 
 // One persistent popup for the line or stop under the cursor (stops take
 // priority when both are). Hovering only previews it. Clicking selects:
@@ -50,7 +50,9 @@ document.getElementById("map").appendChild(mapNotice);
 // data-hint: lets tests tell the messages apart without reading their wording.
 function updateMapNotice() {
   const messages = [];  // [hint id, text]
-  if (selectedAccess().length > 0 && map.getZoom() < stopsMinzoom) {
+  if (shownLineCount === 0) {
+    messages.push(["no-lines", "Aucune ligne ne correspond aux filtres"]);
+  } else if (selectedAccess().length > 0 && map.getZoom() < stopsMinzoom) {
     messages.push(["zoom", "Zoomez pour afficher les arrêts"]);
   }
   if (!selectionActive && hoverPopup.isOpen() && !selectHintLearned) {
@@ -188,15 +190,17 @@ function accessDetailsHtml(details) {
 }
 
 // A line's mode as the popups name it: a bus line's kind is told, e.g. "Bus
-// de nuit" for N31 or 4251 (lines.json's bus_period and bus_service, which
-// the tiles don't carry).
+// de nuit" for N31 or 4251 (lines.json's bus_period, bus_service and
+// bus_type, which the tiles don't carry).
 function modeName(mode, routeId) {
   if (mode !== "Bus") return mode;
   const line = LINES.find(l => l.route_id === routeId);
   if (!line) return mode;
   if (line.bus_service === "airport") return "Bus aéroport";
+  if (line.bus_type === "replacement") return "Bus de substitution";
   const period = { evening: " de soirée", night: " de nuit" }[line.bus_period] ?? "";
-  return `Bus${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
+  const seasonal = line.bus_type === "seasonal" ? " saisonnier" : "";
+  return `Bus${seasonal}${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
 }
 
 function lineRowHtml(line) {

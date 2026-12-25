@@ -5,7 +5,8 @@ site/_pages/ holds one template per page, each with single-line markers
 header/footer from site/_partials/ gets spliced in — this markup is
 otherwise identical across pages so hand-editing it once per page risked
 the copies drifting apart. HEADER_HOME is the homepage's header variant
-(no "Accueil" link, since it would just link to itself).
+(no "Accueil" link, since it would just link to itself). <!--UPDATED-->
+gets the data's update date (donnees.html).
 
 The header/footer reference icons (nav chevron, hamburger, GitHub mark...)
 via <use href="#icon-name">, resolved against the shared <symbol> defs in
@@ -17,11 +18,23 @@ Run from the repo root:
     python src/build_site.py
 """
 
+from datetime import date
 from pathlib import Path
 
 PAGES_DIR = Path("site/_pages")
 PARTIALS_DIR = Path("site/_partials")
 OUT_DIR = Path("site")
+# Its date is the last run of prepare_data.py, which in CI is also the
+# download date of the raw data.
+PROCESSED_LINES = Path("data/processed/lines.geojson")
+
+
+def updated_on() -> str:
+    """The data's update date, e.g. "25/12/2026" ("date inconnue" before
+    prepare_data.py has run)."""
+    if not PROCESSED_LINES.exists():
+        return "date inconnue"
+    return date.fromtimestamp(PROCESSED_LINES.stat().st_mtime).strftime("%d/%m/%Y")
 
 
 def build_site():
@@ -31,6 +44,7 @@ def build_site():
     header_template = icons + (PARTIALS_DIR / "header.html").read_text()
     header = header_template.replace("<!--ACCUEIL-->", home_link)
     header_home = header_template.replace("<!--ACCUEIL-->", "")
+    updated = updated_on()
 
     for page in PAGES_DIR.glob("*.html"):
         html = (
@@ -38,6 +52,7 @@ def build_site():
             .replace("<!--HEADER_HOME-->", header_home)
             .replace("<!--HEADER-->", header)
             .replace("<!--FOOTER-->", footer)
+            .replace("<!--UPDATED-->", updated)
         )
         (OUT_DIR / page.name).write_text(html)
 

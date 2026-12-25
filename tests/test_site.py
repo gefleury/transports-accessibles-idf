@@ -77,13 +77,10 @@ def _site_page(site_url, **page_options):
 
 
 def _wait_for_init(page):
-    # The stats line is filled at the very end of initialization, after the
-    # tiles metadata and lines.json have been fetched, the sidebar built, and
-    # the filters applied.
-    page.wait_for_function(
-        "document.querySelector('#stats').textContent.includes('affichée')",
-        timeout=30_000,
-    )
+    # data-ready is set at the very end of initialization, after the tiles
+    # metadata and lines.json have been fetched, the sidebar built, and the
+    # filters applied.
+    page.wait_for_selector("body[data-ready]", state="attached", timeout=30_000)
 
 
 @pytest.fixture
@@ -100,8 +97,8 @@ def touch_page(site_url):
 
 
 def _line_count(page) -> int:
-    text = page.locator("#stats").text_content()
-    return int(text.split(" ", 1)[0])
+    """Lines drawn on the map."""
+    return page.evaluate("visibleRouteIds().length")
 
 
 def test_page_initializes_without_js_errors(site_url):
@@ -138,7 +135,7 @@ def test_mode_shows_all_its_lines_until_some_are_picked(page):
 
     transilien.locator(".multiselect-box").click()
     transilien.locator(".option").first.click()
-    expect(page.locator("#stats")).to_have_text(f"{before + 1} ligne(s) affichée(s)")
+    assert _line_count(page) == before + 1
 
 
 def test_line_serves_cities_with_a_matching_stop_in_each(page):

@@ -70,45 +70,51 @@ map.keyboard.disableRotation();
 // showCompass: false keeps it to just zoom, no rotation control.
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
-// Problem report button: a furious face that lets off steam when clicked
-// and unfolds, like MapLibre's attribution "i" button, into a link to the
-// page that says whom to contact (signaler-un-probleme.html). Drawn here,
+// Problem report button: a furious face, one link to the page that says
+// whom to contact (signaler-un-probleme.html). Hovered or focused, it lets
+// off steam and unfolds, like MapLibre's attribution "i" button, into an
+// info bubble that says what it is for (not on touch screens). Drawn here,
 // not as an emoji, to look the same on every system.
 class ReportControl {
   onAdd() {
     const control = document.createElement("div");
     control.className = "maplibregl-ctrl report-ctrl";
     control.innerHTML = `
-      <button type="button" aria-label="Signaler un problème" aria-expanded="false"
-              aria-controls="report-link">
-        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-          <defs>
-            <linearGradient id="report-face" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="report-face-top" /><stop offset="1" class="report-face-bottom" />
-            </linearGradient>
-          </defs>
-          <path class="report-steam" d="M3 1q-2.5-2.5 0-5t0-5M29 1q2.5-2.5 0-5t0-5" fill="none"
-                stroke="#9aa5b1" stroke-width="2.4" stroke-linecap="round" />
-          <circle cx="16" cy="16" r="15" fill="url(#report-face)" />
-          <path class="report-features" d="M7.5 10.5l6 2.8M24.5 10.5l-6 2.8M10.5 24.5q5.5-5 11 0"
-                fill="none" stroke-width="2.4" stroke-linecap="round" />
-          <circle class="report-eye" cx="11.5" cy="16.5" r="2" />
-          <circle class="report-eye" cx="20.5" cy="16.5" r="2" />
-        </svg>
-      </button>
-      <a id="report-link" href="signaler-un-probleme.html" hidden>Un problème<span
-         class="report-link-long"> lors de votre trajet</span> ? Dites-le !</a>`;
-    const button = control.querySelector("button");
+      <a href="signaler-un-probleme.html" aria-label="Signaler un problème">
+        <span class="report-icon">
+          <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+            <defs>
+              <linearGradient id="report-face" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="report-face-top" /><stop offset="1" class="report-face-bottom" />
+              </linearGradient>
+            </defs>
+            <path class="report-steam" d="M3 1q-2.5-2.5 0-5t0-5M29 1q2.5-2.5 0-5t0-5" fill="none"
+                  stroke="#9aa5b1" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="16" cy="16" r="15" fill="url(#report-face)" />
+            <path class="report-features" d="M7.5 10.5l6 2.8M24.5 10.5l-6 2.8M10.5 24.5q5.5-5 11 0"
+                  fill="none" stroke-width="2.4" stroke-linecap="round" />
+            <circle class="report-eye" cx="11.5" cy="16.5" r="2" />
+            <circle class="report-eye" cx="20.5" cy="16.5" r="2" />
+          </svg>
+        </span>
+        <span class="report-label">Un problème<span
+              class="report-link-long"> lors de votre trajet</span> ? Dites-le !</span>
+      </a>`;
     const link = control.querySelector("a");
-    const show = open => {
-      link.hidden = !open;
-      control.classList.toggle("report-ctrl-open", open);
-      button.setAttribute("aria-expanded", String(open));
-    };
-    button.addEventListener("click", () => show(link.hidden));
-    // Folded back by a click elsewhere or Escape.
-    document.addEventListener("click", e => { if (!control.contains(e.target)) show(false); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") show(false); });
+    // A touch screen has no hover: a tap turns the face red and lets off one
+    // puff of steam, then follows the link (at once if less motion is asked
+    // for in the system settings).
+    link.addEventListener("click", e => {
+      if (matchMedia("(hover: hover), (prefers-reduced-motion: reduce)").matches) return;
+      e.preventDefault();
+      // Tapped again while waiting (surprised by the delay): already on its way.
+      if (control.classList.contains("report-ctrl-tapped")) return;
+      control.classList.add("report-ctrl-tapped");
+      setTimeout(() => { location.href = link.href; }, 800);
+    });
+    // Back from the report page, the map may come back as it was left
+    // (back-forward cache): back to rest.
+    addEventListener("pageshow", () => control.classList.remove("report-ctrl-tapped"));
     return control;
   }
   onRemove() {}
@@ -208,9 +214,7 @@ map.on("load", async () => {
   CITY_LABELS = payload.cities;
   CITY_BBOXES = payload.city_bboxes;
   MIXED_STOPS = payload.mixed_stops;
-  document.getElementById("updated").textContent =
-    "Données mises à jour le " +
-    new Date(payload.updated_on).toLocaleDateString("fr-FR");
   buildSidebar();
   applyFilters();
+  document.body.dataset.ready = "";  // loaded: the tests wait for it
 });

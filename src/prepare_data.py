@@ -56,7 +56,6 @@ def prepare_lines(
       buses 64 and 80 still say "RATP" instead of "RATP Cap Rive Gauche" and
       "RATP Cap Rive Droite"), so it is only kept for lines missing from the
       reference.
-    - Drops SNCF bus lines: all replacement lines.
     - route_color: adds the missing "#" prefix.
     - mode: taken from the stops (one per line), normalised by map_mode.
     """
@@ -79,9 +78,6 @@ def prepare_lines(
         .assign(
             operatorname=lambda df: df["route_id"].map(operator).fillna(df["operatorname"])
         )
-        # Drop SNCF bus lines: all replacement lines (type REPLACEMENT_LINE_TYPE
-        # in referentiel-des-lignes), not shown on the map
-        .loc[lambda df: ~((df["route_type"] == "Bus") & (df["operatorname"] == "SNCF"))]
         # Normalise route_color: source has no '#' prefix
         .assign(
             route_color=lambda df: df["route_color"].apply(
@@ -99,7 +95,7 @@ def prepare_lines(
 def add_bus_categories(
     lines: gpd.GeoDataFrame, df_line_reference: pd.DataFrame
 ) -> gpd.GeoDataFrame:
-    """Add two bus line categories from referentiel-des-lignes, joined on
+    """Add three bus line categories from referentiel-des-lignes, joined on
     the line id; null for other lines.
 
     bus_period: when the line runs. The sidebar hides both values by
@@ -123,9 +119,18 @@ def add_bus_categories(
       advance ("TàD …" lines, and most "Soir …" ones).
     - "airport": transportsubmode "airportLinkBus" (ADP's N1 and N2,
       Magical Shuttle).
+
+    bus_type: the line's type.
+
+    - "seasonal": type "SEASONAL_LINE_TYPE", runs only part of the year
+      (which part, the data doesn't say), e.g. 4407. The sidebar badges it.
+    - "replacement": type "REPLACEMENT_LINE_TYPE" ("Remplacement Tram T1"…),
+      runs only during works on the rail line it replaces, though its status
+      is "active" all year. The sidebar lists it in its own section, hidden
+      by default.
     """
     reference = df_line_reference.assign(route_id="IDFM:" + df_line_reference["id_line"])
-    columns = ["shortname_line", "transportsubmode"]
+    columns = ["shortname_line", "transportsubmode", "type"]
     enriched = lines.merge(reference[["route_id", *columns]], on="route_id", how="left")
     is_bus = enriched["mode"] == "Bus"
     submode = enriched["transportsubmode"].where(is_bus)
@@ -136,6 +141,11 @@ def add_bus_categories(
     enriched.loc[evening, "bus_period"] = "evening"
     enriched["bus_service"] = submode.map(
         {"demandAndResponseBus": "on_demand", "airportLinkBus": "airport"}
+    )
+    enriched["bus_type"] = (
+        enriched["type"]
+        .where(is_bus)
+        .map({"SEASONAL_LINE_TYPE": "seasonal", "REPLACEMENT_LINE_TYPE": "replacement"})
     )
     enriched = enriched.drop(columns=columns)
     return gpd.GeoDataFrame(enriched, geometry="geometry", crs=lines.crs)
@@ -718,7 +728,7 @@ def main():
     df_line_reference = pd.read_csv(
         RAW_LINE_REFERENCE,
         sep=";",
-        usecols=["id_line", "shortname_line", "transportsubmode", "operatorname"],
+        usecols=["id_line", "shortname_line", "transportsubmode", "type", "operatorname"],
     )
 
     # Lines first: the stops are joined to them, and their stop counts

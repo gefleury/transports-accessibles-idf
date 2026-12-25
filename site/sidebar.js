@@ -2,8 +2,8 @@
 // and how they filter the map's layers.
 // Uses: map, HOME_VIEW, stopsMinzoom, MODE_COLORS, ACCESS_COLORS, ACCESS_LABELS (app.js);
 // LINES_COPY_IDS, STOPS_COPY_IDS, setMixedStops (highlight.js); updateMapNotice,
-// selectionActive, clearSelection (popup.js); collator, BUS_PERIODS,
-// busPeriod, lineLabels, makeMultiSelect (dropdown.js).
+// selectionActive, clearSelection (popup.js); collator, BUS_SECTIONS,
+// busSection, lineLabels, makeMultiSelect (dropdown.js).
 
 const ACCESS_DEFAULT = { "true": true, "partial": true, "false": false, "unknown": false };
 const ACCESS_COUNT_FIELD = {
@@ -38,6 +38,10 @@ function syncSidebarOpenToWidth(isMobile) {
   const sidebar = document.getElementById("sidebar");
   if (isMobile) sidebar.removeAttribute("open");
   else sidebar.setAttribute("open", "");
+  // MapLibre ignores the first size change it sees: if this one comes first
+  // (Firefox, coming back to the page), the map would keep the open
+  // sidebar's height.
+  map.resize();
 }
 syncSidebarOpenToWidth(sidebarMobileQuery.matches);
 sidebarMobileQuery.addEventListener("change", e => syncSidebarOpenToWidth(e.matches));
@@ -57,10 +61,15 @@ const modeState = Object.fromEntries(Object.keys(MODE_COLORS).map(mode => [
   // lines: the selected labels; labels: route_id → label, of the lines listed.
   { on: MODE_DEFAULT_ON.has(mode), lines: new Set(), labels: new Map() },
 ]));
-// Night and evening buses (lines.json's bus_period) are left out unless
-// the box at the top of the Bus list is ticked: they mostly double
-// daytime routes.
-let includeNightBuses = false;
+// Bus lines left out unless their box at the top of the Bus list is ticked:
+// night and evening buses (lines.json's bus_period), which mostly double
+// daytime routes, and replacement buses (bus_type), which run only during
+// works on the rail line they replace.
+const OPTIONAL_BUSES = {
+  night: { label: "Inclure les bus de nuit et de soirée", matches: line => Boolean(line.bus_period) },
+  replacement: { label: "Inclure les bus de substitution", matches: line => line.bus_type === "replacement" },
+};
+const includedBuses = new Set();  // OPTIONAL_BUSES keys whose box is ticked
 
 const selectedAccess = () => Object.keys(accessState).filter(k => accessState[k]);
 
@@ -79,9 +88,11 @@ function lineServesCities(line, access, cities = selectedCities) {
   return [...cities].every(code => access.some(k => line.cities[code]?.[k] > 0));
 }
 
+const isLeftOut = line => Object.entries(OPTIONAL_BUSES)
+  .some(([key, kind]) => !includedBuses.has(key) && kind.matches(line));
+
 function lineMatchesFilters(line, access) {
-  return (includeNightBuses || !line.bus_period)
-    && lineMatchesAccess(line, access) && lineServesCities(line, access);
+  return !isLeftOut(line) && lineMatchesAccess(line, access) && lineServesCities(line, access);
 }
 
 // Line options offered in a mode's list: filtered by accessibility and
@@ -139,17 +150,14 @@ function applyFilters() {
   }
   setMixedStops(mixedStopIds(ids, access));
   shownLineCount = ids.length;
-  updateStats();
+  updateMapNotice();  // says so when no line is shown
   syncResetButton();
 }
 
-let shownLineCount = 0;
-
-function updateStats() {
-  document.getElementById("stats").textContent = `${shownLineCount} ligne(s) affichée(s)`;
-  updateMapNotice();  // its zoom hint depends on the same state
-}
-map.on("zoomend", updateStats);
+// Lines drawn, for the map notice (none: "Aucune ligne…"); null until the
+// first applyFilters, so the notice doesn't show while the page loads.
+let shownLineCount = null;
+map.on("zoomend", () => updateMapNotice());  // its zoom hint (popup.js, loaded after this file)
 
 // ── Filter panel ─────────────────────────────────────────────────────────────
 // One section per filter: build* creates its widgets once, from the state;
@@ -292,62 +300,72 @@ function syncModeRow(mode) {
 }
 
 // Rebuild the line list of one mode, pruning selections to the currently
-// available options — like Streamlit multiselects. Bus lines are listed by
-// time of day (lines.json's bus_period: night N12 or 4251, whose name may
-// not say it), and a line's name is followed by its service's badge, if any.
+// available options — like Streamlit multiselects. Bus lines are listed in
+// sections (busSection: by time of day, night N12 or 4251 whose name may not
+// say it, then replacement buses), and a line's name is followed by a badge
+// for its service or type, if any (lines.json's bus_service and bus_type).
 function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   const st = modeState[mode];
   const lines = availableLines(mode);
   st.labels = lineLabels(lines);
   const names = [...new Set(st.labels.values())].sort(collator.compare);
   for (const name of st.lines) if (!names.includes(name)) st.lines.delete(name);
-  const badgeNames = { on_demand: "à la demande", airport: "navette aéroport" };
+  const badgeNames = { on_demand: "à la demande", airport: "navette aéroport", seasonal: "ligne saisonnière" };
   const sections = new Map();
   const badges = new Map();
   for (const line of lines) {
     const label = st.labels.get(line.route_id);
-    sections.set(label, busPeriod(line));
-    if (line.bus_service) badges.set(label, badgeNames[line.bus_service]);
+    sections.set(label, busSection(line));
+    const badge = [line.bus_service, line.bus_type].filter(Boolean).map(key => badgeNames[key]).join(", ");
+    if (badge) badges.set(label, badge);
   }
-  const offerNightBuses = mode === "Bus" && nightBusesAvailable();
+  const header = mode === "Bus" ? optionalBusBoxes() : null;
   makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
     placeholder: `Filtrer par ligne (${mode === "Bus" ? "de jour" : "toutes"} par défaut)`,
     badgeOf: name => badges.get(name),
-    groups: mode === "Bus" ? Object.values(BUS_PERIODS) : [],
+    groups: mode === "Bus" ? Object.values(BUS_SECTIONS) : [],
     groupOf: name => sections.get(name),
-    header: offerNightBuses ? nightBusOption() : null,
+    header,
     open: keepOpen,
   });
-  const empty = names.length === 0 && !offerNightBuses;
+  const empty = names.length === 0 && !header;
   modeUI[mode].row.classList.toggle("empty", empty);
   modeUI[mode].box.disabled = empty;
   syncModeRow(mode);
 }
 
-// Whether a night or evening bus passes the accessibility and city filters
-// (none in Ablis, say): the box including them is offered only then.
-function nightBusesAvailable() {
+// At the top of the open Bus list, out of the way until lines are chosen:
+// the box including each optional kind of bus, offered only if one of them
+// passes the accessibility and city filters (no night bus in Ablis, say).
+// Null if none is offered.
+function optionalBusBoxes() {
   const access = selectedAccess();
-  return LINES.some(l => l.mode === "Bus" && l.bus_period
-    && lineMatchesAccess(l, access) && lineServesCities(l, access));
+  const boxes = Object.entries(OPTIONAL_BUSES)
+    .filter(([, kind]) => LINES.some(l => l.mode === "Bus" && kind.matches(l)
+      && lineMatchesAccess(l, access) && lineServesCities(l, access)))
+    .map(([key, kind]) => optionalBusBox(key, kind.label));
+  if (!boxes.length) return null;
+  const header = document.createDocumentFragment();
+  header.append(...boxes);
+  return header;
 }
 
-// At the top of the open Bus list, out of the way until lines are chosen:
-// the box including night and evening buses. Ticking it rebuilds the list,
-// kept open with the box still focused.
-function nightBusOption() {
+// Ticking a box rebuilds the list, kept open with the box still focused.
+function optionalBusBox(key, text) {
   const label = document.createElement("label");
   label.className = "dropdown-toggle";
   const box = document.createElement("input");
   box.type = "checkbox";
-  box.checked = includeNightBuses;
+  box.checked = includedBuses.has(key);
   box.addEventListener("change", () => {
-    includeNightBuses = box.checked;
+    if (box.checked) includedBuses.add(key);
+    else includedBuses.delete(key);
     rebuildModeOptions("Bus", { keepOpen: true });
     applyFilters();
-    modeUI["Bus"].linesDiv.querySelector(".dropdown-toggle input").focus();
+    modeUI["Bus"].linesDiv.querySelector(`.dropdown-toggle[data-kind="${key}"] input`).focus();
   });
-  label.append(box, "Inclure les bus de nuit et de soirée");  // flex: gap spaces them
+  label.dataset.kind = key;
+  label.append(box, text);  // flex: gap spaces them
   return label;
 }
 
@@ -369,7 +387,7 @@ function resetModes() {
 function filtersAtDefault() {
   return Object.entries(ACCESS_DEFAULT).every(([key, on]) => accessState[key] === on)
     && selectedCities.size === 0
-    && !includeNightBuses
+    && includedBuses.size === 0
     && Object.entries(modeState).every(([mode, st]) =>
       st.on === MODE_DEFAULT_ON.has(mode) && st.lines.size === 0);
 }
@@ -387,7 +405,7 @@ function resetFilters() {
   selectedCities.clear();
   cityFilterActive = false;
   buildCityFilter();
-  includeNightBuses = false;
+  includedBuses.clear();
   resetModes();
   rebuildAllModeOptions();
   applyFilters();

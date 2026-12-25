@@ -4,7 +4,7 @@
 // Data: site/data/contacts.json (src/build_contacts.py) for the contacts,
 // and site/data/lines.json (src/build_tiles.py) for the lines' names and
 // modes.
-// Uses: collator, BUS_PERIODS, busPeriod, lineLabels, makeMultiSelect (dropdown.js).
+// Uses: collator, BUS_SECTIONS, busSection, lineLabels, makeMultiSelect (dropdown.js).
 
 const MODES = ["Métro", "RER", "Tramway", "Transilien", "TER", "Bus", "Navette aéroport", "Autre"];
 // Where the problem is, asked only where it changes whom to contact: on
@@ -83,7 +83,7 @@ function pickMode(mode) {
   }
   const labels = [...byLabel.keys()].sort(collator.compare);
   // Bus lines, too many to scroll through, in a list that can be typed into
-  // (on phones too), by time of day as on the map.
+  // (on phones too), in sections as on the map (replacement buses too).
   const isBus = mode === "Bus";
   $("line").hidden = isBus;
   $("bus-line").hidden = !isBus;
@@ -92,8 +92,8 @@ function pickMode(mode) {
     makeMultiSelect($("bus-line"), labels, picked,
       () => pickLine(byLabel.get([...picked][0])?.route_id ?? null), {
         placeholder: "Choisir ou taper un numéro de ligne",
-        groups: Object.values(BUS_PERIODS),
-        groupOf: label => busPeriod(byLabel.get(label)),
+        groups: Object.values(BUS_SECTIONS),
+        groupOf: label => busSection(byLabel.get(label)),
         wordStart: true,
         single: true,
       });
@@ -289,14 +289,17 @@ function contactCards(sources, key) {
 }
 
 // Who to contact first, in a sentence, e.g. "La RATP exploite cette ligne :
-// c'est le contact le plus direct." Operators without any contact, of their
-// own or of their group, are left out.
+// c'est le contact le plus direct." An operator's group is named when its
+// name doesn't say it ("RD Saclay (groupe RATP)", not "RATP Cap Rive Droite
+// (groupe RATP)"), since the group's contacts come first. Operators without
+// any contact, of their own or of their group, are left out.
 function operatorsSentence(names, place) {
   const named = [];
   for (const name of names) {
     const operator = CONTACTS.operators[name] ?? {};
     if (!ownContacts(operator).length && !CONTACTS.groups[operator.group]) continue;
-    named.push([ARTICLES[name] ? `${ARTICLES[name]} ` : "", element("strong", "operator-name", name)]);
+    const group = operator.group && !name.includes(operator.group) ? ` (groupe ${operator.group})` : "";
+    named.push([ARTICLES[name] ? `${ARTICLES[name]} ` : "", element("strong", "operator-name", name), group]);
   }
   if (!named.length) return null;
   const several = named.length > 1;

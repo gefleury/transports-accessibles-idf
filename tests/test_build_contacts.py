@@ -29,7 +29,8 @@ def test_build_operators():
             "operatorname": "RATP Cap Rive Droite",
             "phone": "0800 10 20 20",  # IDFM's number: in the fallback
             "email": "https://www.iledefrance-mobilites.fr/aide-et-contacts/nous-ecrire",
-            "url": "https://www.iledefrance-mobilites.fr/actualites",  # not the network's page
+            # An IDFM page, even a network's: it says nothing useful.
+            "url": "https://www.iledefrance-mobilites.fr/actualites/locales/rive-droite",
         },
         {"operatorname": "RATP", "phone": "34 24"},  # its group's number
         {  # a form on the same website as its group's
@@ -110,11 +111,27 @@ def test_rer_a_b_d_have_their_stations():
     assert stations[rer_d]["Châtelet - Les Halles"] == "RATP"
 
 
+def test_by_line_id_gives_every_line_of_a_name_its_values():
+    """Two lines can share a name (both "Remplacement RER B", north and
+    south): each gets the values, not just the last one."""
+    lines = [
+        {"route_id": "north", "mode": "Bus", "route_long_name": "Remplacement RER B"},
+        {"route_id": "south", "mode": "Bus", "route_long_name": "Remplacement RER B"},
+        {"route_id": "rer", "mode": "RER", "route_long_name": "B"},
+    ]
+    operators = ["SNCF", "RATP"]
+    assert by_line_id({"Bus Remplacement RER B": operators, "Bus 1": []}, lines) == {
+        "north": operators, "south": operators,
+    }
+
+
 @pytest.mark.skipif(not OUT_LINES.exists(), reason="run prepare_data.py first")
 @pytest.mark.parametrize("key", ["line_social", "shared_lines"])
 def test_line_names_match_lines(key):
     """Every "<mode> <line name>" of src/contacts.json is a line of ours (a
-    typo or a renamed line would drop its values)."""
+    typo or a renamed line would drop its values). Replacement buses are left
+    out: they are on the map only while works are planned."""
     by_name = json.loads(HANDWRITTEN.read_text())[key]
     lines = read_properties(OUT_LINES)
-    assert [name for name in by_name if not by_line_id({name: []}, lines)] == []
+    names = [name for name in by_name if not name.startswith("Bus Remplacement ")]
+    assert [name for name in names if not by_line_id({name: []}, lines)] == []

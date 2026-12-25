@@ -157,6 +157,14 @@
     "RER B": [
       "RATP",
       "SNCF"
+    ],
+    "Bus Remplacement RER A": [
+      "SNCF",
+      "RATP"
+    ],
+    "Bus Remplacement RER B": [
+      "SNCF",
+      "RATP"
     ]
   },
   "social": {
