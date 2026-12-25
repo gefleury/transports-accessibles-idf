@@ -16,7 +16,9 @@ Merges three sources:
     split, and its social network accounts ("social");
   - operator_groups: operator name prefix → group;
   - shared_lines: "<mode> <line name>" → the operators that run its trains
-    (RER A and B: RATP and SNCF, while referentiel-des-lignes names one);
+    or buses (RER A and B and their replacement buses: SNCF in
+    referentiel-des-lignes's operatorname, RATP in its
+    additionaloperators, which we don't read);
   - social: operator name → extra social network accounts, as
     {network, url};
   - line_social: "<mode> <line name>" (e.g. "Métro 1", "RER A") → the
@@ -143,10 +145,14 @@ def build_operators(names: set[str], rows: list[dict], handwritten: dict) -> dic
 
 
 def by_line_id(by_name: dict[str, list], lines: list[dict]) -> dict:
-    """The same values keyed by line id instead of "<mode> <line name>"
-    (names matching no line are left out)."""
-    ids = {f"{line['mode']} {line['route_long_name']}": line["route_id"] for line in lines}
-    return {ids[name]: value for name, value in by_name.items() if name in ids}
+    """The same values keyed by line id instead of "<mode> <line name>":
+    for every line of that name (e.g. both "Remplacement RER B", north and
+    south). Names matching no line are left out."""
+    return {
+        line["route_id"]: by_name[name]
+        for line in lines
+        if (name := f"{line['mode']} {line['route_long_name']}") in by_name
+    }
 
 
 def station_operators(stops: list[dict], line_operator: dict[str, str]) -> dict:

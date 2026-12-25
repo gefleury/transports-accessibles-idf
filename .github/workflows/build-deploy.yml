@@ -82,6 +82,10 @@ jobs:
       #   drop_unrated_ter_platforms and the popup could make use of;
       # - test_no_stop_mixes_accessible_and_inaccessible: a stop the map's
       #   single "partial" color summarizes poorly;
+      # - test_operators_all_have_contacts: an operator without its
+      #   customer-service contacts on the report page;
+      # - test_every_line_is_in_the_reference: one or two lines without
+      #   their categories (more fail the test);
       # - test_external_links_are_not_broken: a dead link on the site's pages.
       - name: Notify on upstream changes
         run: |
@@ -103,6 +107,10 @@ jobs:
             'A stop has an accessible line and an inaccessible one: the map draws it in the "partial" color, even with "Partiellement accessible" unticked. Consider a two-color marker'
           notify "Unclassified evening or night bus" "Unclassified evening or night bus line(s)" \
             "A bus line mentions the evening or night in IDFM's line reference but isn't classed as a night or evening bus, so the map shows it even when night and evening buses are not included: review add_bus_categories"
+          notify "Operators missing from liste-transporteurs" "Operator(s) missing from liste-transporteurs" \
+            "An operator of referentiel-des-lignes has no row in liste-transporteurs.csv (new or renamed operator), so the report page gives its lines only the IDFM contacts: check src/contacts.json's operator_groups too (the run's pytest log names it)"
+          notify "missing from referentiel-des-lignes" "Line(s) missing from referentiel-des-lignes" \
+            "A line of the traces file isn't in IDFM's line reference, so it has no operator from it nor bus categories (night, evening, on-demand…); usually a new line, fixed by IDFM within days (the run's pytest log names it)"
           notify "Broken external link" "Broken external link(s) on the site" \
             "A link in site/_pages/, site/_partials/ or src/contacts.json returns 404/410 or its domain no longer exists (the run's pytest log lists them)"
         env:

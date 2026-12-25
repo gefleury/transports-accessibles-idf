@@ -50,6 +50,14 @@ jobs:
               for account in accounts:
                   line_names[account["url"]].append(name)
           lines += [f"- [ ] {', '.join(names)}: {url}" for url, names in line_names.items()]
+          lines += [
+              "", "## Lines run by several operators",
+              "Compare with `referentiel-des-lignes`'s `operatorname` and `additionaloperators` "
+              "(operator codes: `liste-transporteurs`'s `operatorref`), and add the lines, "
+              "replacement buses (\"Remplacement …\") included, that gained an additional operator.",
+          ]
+          lines += [f"- [ ] {name}: {', '.join(operators)}"
+                    for name, operators in contacts["shared_lines"].items()]
           Path("issue.md").write_text("\n".join(lines) + "\n")
 
       # If last reminder's issue is still open, comment on it instead.

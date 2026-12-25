@@ -639,21 +639,42 @@ def test_no_stop_mixes_accessible_and_inaccessible(processed_stops):
         )
 
 
+@skip_if_no_data
+@skip_if_no_processed
+def test_every_line_is_in_the_reference(processed_lines):
+    """prepare_lines (operator) and add_bus_categories (night, evening,
+    on-demand…) join referentiel-des-lignes on the line id: "IDFM:" +
+    id_line = the traces' route_id. A line not found silently loses its
+    categories, e.g. a night bus shown by default (or all of them, if IDFM
+    changed the id format). A couple only warn (the CI workflow turns this
+    into a GitHub issue): a new line can reach the traces before the
+    reference. More fail."""
+    reference = "IDFM:" + pd.read_csv(RAW_LINE_REFERENCE, sep=";", usecols=["id_line"])["id_line"]
+    missing = processed_lines.loc[~processed_lines["route_id"].isin(reference)]
+    message = (
+        f"{len(missing)} line(s) missing from referentiel-des-lignes, e.g. "
+        f"{missing[['route_id', 'route_long_name']].head(10).values.tolist()}"
+    )
+    assert len(missing) <= 2, message
+    if len(missing):
+        warnings.warn(message)
+
+
 @skip_if_no_processed
 def test_processed_operator_comes_from_reference(processed_lines):
-    """Bus 80's traces still say "RATP"; referentiel-des-lignes says "RATP
-    Cap Rive Droite". The old value back means the join in
-    prepare_lines broke (e.g. IDFM changed the line id format)."""
+    """The operator comes from referentiel-des-lignes, not from the traces,
+    whose value is out of date for some lines: bus 80's traces still say
+    "RATP", the reference "RATP Cap Rive Droite"."""
     bus_80 = processed_lines[processed_lines["route_id"] == "IDFM:C01112"]
     assert set(bus_80["operatorname"]) == {"RATP Cap Rive Droite"}
 
 
 @skip_if_no_processed
 def test_processed_bus_categories(processed_lines):
-    """add_bus_categories joins referentiel-des-lignes on the line id: checks
-    known lines on real data, so a broken join or a renamed sub-mode shows
-    up instead of night buses silently reappearing in the default view, or
-    labels silently disappearing."""
+    """add_bus_categories' rules, on real data (the join itself:
+    test_every_line_is_in_the_reference): known lines, so a renamed IDFM
+    code shows up instead of night buses silently reappearing in the
+    default view, or labels silently disappearing."""
     bus = processed_lines[processed_lines["mode"] == "Bus"]
 
     def categories(name):
@@ -663,18 +684,25 @@ def test_processed_bus_categories(processed_lines):
     expected = {  # name: (bus_period, bus_service, bus_type)
         "N01": ("night", "-", "-"), "N122": ("night", "-", "-"),
         "4251": ("night", "-", "-"),  # nightBus, though its name doesn't say it
-        "Soir Poissy": ("evening", "on_demand", "-"),
-        "Soir Sannois": ("evening", "-", "-"),  # nightBus, but its name says "Soir"
         "TàD Bassin Chellois": ("-", "on_demand", "-"),
         "N1": ("-", "airport", "-"),  # ADP shuttle between CDG terminals
         "4407": ("-", "-", "seasonal"),
-        "Remplacement Tram T1": ("-", "-", "replacement"),
         "TVM": ("-", "-", "-"),
     }
     for name, category in expected.items():
         assert categories(name) == {category}, f"{name} should be {category}"
-    night = (bus["bus_period"] == "night").sum()
-    assert night >= 40, f"Only {night} night bus lines — check the join with referentiel-des-lignes"
+    # Lines named "Soir…" are evening buses, even those IDFM marks nightBus
+    # (e.g. "Soir Sannois"): checked as a rule, as such a line can be left
+    # out for a while (its stops missing from arrets-lignes).
+    evening = bus[bus["route_long_name"].str.startswith("Soir")]
+    assert (evening["bus_period"] == "evening").all()
+    # Most of them are booked in advance: a line can have a period and a
+    # service.
+    assert (evening["bus_service"] == "on_demand").any()
+    # Replacement lines are on the map only while works are planned: none
+    # can be named here, but each of them is one.
+    replacement = bus[bus["route_long_name"].str.startswith("Remplacement ")]
+    assert (replacement["bus_type"] == "replacement").all()
 
 
 @skip_if_no_data
