@@ -34,7 +34,7 @@ DATASETS = [
         "csv",
         DATA_DIR / "accessibilite-en-gare.csv",
     ),
-    # Line reference: tells night, evening, on-demand and airport buses
+    # Line reference: tells night, evening, on-demand, airport and seasonal buses
     # (add_bus_categories in prepare_data.py).
     (
         "referentiel-des-lignes",

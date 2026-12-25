@@ -159,7 +159,7 @@ def test_train_accessibility_required_columns(df_accessibility_train):
         (RAW_ENTRANCES, {"accid", "accisentry", "accxespg2154", "accyespg2154"}),
         (RAW_ENTRANCE_RELATIONS, {"accid", "zdaid"}),
         (RAW_STOP_RELATIONS, {"arrid", "zdaid"}),
-        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode", "operatorname"}),
+        (RAW_LINE_REFERENCE, {"id_line", "shortname_line", "transportsubmode", "type", "operatorname"}),
         (RAW_STATIONS, {"id_ref_zda", "idrefligc", "exploitant"}),
         (RAW_OPERATORS, {"operatorname", "phone", "email", "url", "furtherdetails"}),
     ],
@@ -657,17 +657,18 @@ def test_processed_bus_categories(processed_lines):
     bus = processed_lines[processed_lines["mode"] == "Bus"]
 
     def categories(name):
-        rows = bus.loc[bus["route_long_name"] == name, ["bus_period", "bus_service"]]
+        rows = bus.loc[bus["route_long_name"] == name, ["bus_period", "bus_service", "bus_type"]]
         return set(rows.fillna("-").itertuples(index=False, name=None))
 
-    expected = {  # name: (bus_period, bus_service)
-        "N01": ("night", "-"), "N122": ("night", "-"),
-        "4251": ("night", "-"),  # nightBus, though its name doesn't say it
-        "Soir Poissy": ("evening", "on_demand"),
-        "Soir Sannois": ("evening", "-"),  # nightBus, but its name says "Soir"
-        "TàD Bassin Chellois": ("-", "on_demand"),
-        "N1": ("-", "airport"),  # ADP shuttle between CDG terminals
-        "TVM": ("-", "-"),
+    expected = {  # name: (bus_period, bus_service, bus_type)
+        "N01": ("night", "-", "-"), "N122": ("night", "-", "-"),
+        "4251": ("night", "-", "-"),  # nightBus, though its name doesn't say it
+        "Soir Poissy": ("evening", "on_demand", "-"),
+        "Soir Sannois": ("evening", "-", "-"),  # nightBus, but its name says "Soir"
+        "TàD Bassin Chellois": ("-", "on_demand", "-"),
+        "N1": ("-", "airport", "-"),  # ADP shuttle between CDG terminals
+        "4407": ("-", "-", "seasonal"),
+        "TVM": ("-", "-", "-"),
     }
     for name, category in expected.items():
         assert categories(name) == {category}, f"{name} should be {category}"

@@ -188,15 +188,16 @@ function accessDetailsHtml(details) {
 }
 
 // A line's mode as the popups name it: a bus line's kind is told, e.g. "Bus
-// de nuit" for N31 or 4251 (lines.json's bus_period and bus_service, which
-// the tiles don't carry).
+// de nuit" for N31 or 4251 (lines.json's bus_period, bus_service and
+// bus_type, which the tiles don't carry).
 function modeName(mode, routeId) {
   if (mode !== "Bus") return mode;
   const line = LINES.find(l => l.route_id === routeId);
   if (!line) return mode;
   if (line.bus_service === "airport") return "Bus aéroport";
   const period = { evening: " de soirée", night: " de nuit" }[line.bus_period] ?? "";
-  return `Bus${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
+  const seasonal = line.bus_type === "seasonal" ? " saisonnier" : "";
+  return `Bus${seasonal}${period}${line.bus_service === "on_demand" ? " à la demande" : ""}`;
 }
 
 function lineRowHtml(line) {

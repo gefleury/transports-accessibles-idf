@@ -294,20 +294,22 @@ function syncModeRow(mode) {
 // Rebuild the line list of one mode, pruning selections to the currently
 // available options — like Streamlit multiselects. Bus lines are listed by
 // time of day (lines.json's bus_period: night N12 or 4251, whose name may
-// not say it), and a line's name is followed by its service's badge, if any.
+// not say it), and a line's name is followed by a badge for its service or
+// type, if any (lines.json's bus_service and bus_type).
 function rebuildModeOptions(mode, { keepOpen = false } = {}) {
   const st = modeState[mode];
   const lines = availableLines(mode);
   st.labels = lineLabels(lines);
   const names = [...new Set(st.labels.values())].sort(collator.compare);
   for (const name of st.lines) if (!names.includes(name)) st.lines.delete(name);
-  const badgeNames = { on_demand: "à la demande", airport: "navette aéroport" };
+  const badgeNames = { on_demand: "à la demande", airport: "navette aéroport", seasonal: "ligne saisonnière" };
   const sections = new Map();
   const badges = new Map();
   for (const line of lines) {
     const label = st.labels.get(line.route_id);
     sections.set(label, busPeriod(line));
-    if (line.bus_service) badges.set(label, badgeNames[line.bus_service]);
+    const badge = [line.bus_service, line.bus_type].filter(Boolean).map(key => badgeNames[key]).join(", ");
+    if (badge) badges.set(label, badge);
   }
   const offerNightBuses = mode === "Bus" && nightBusesAvailable();
   makeMultiSelect(modeUI[mode].linesDiv, names, st.lines, applyFilters, {
