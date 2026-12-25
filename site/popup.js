@@ -2,7 +2,7 @@
 // tap), the map notice and the "Revenir à la vue d'ensemble" button, and
 // Street View links.
 // Uses: map, stopsMinzoom, ACCESS_COLORS, ACCESS_LABELS (app.js);
-// selectedAccess (sidebar.js); setHighlight (highlight.js).
+// selectedAccess, shownLineCount (sidebar.js); setHighlight (highlight.js).
 
 // One persistent popup for the line or stop under the cursor (stops take
 // priority when both are). Hovering only previews it. Clicking selects:
@@ -50,7 +50,9 @@ document.getElementById("map").appendChild(mapNotice);
 // data-hint: lets tests tell the messages apart without reading their wording.
 function updateMapNotice() {
   const messages = [];  // [hint id, text]
-  if (selectedAccess().length > 0 && map.getZoom() < stopsMinzoom) {
+  if (shownLineCount === 0) {
+    messages.push(["no-lines", "Aucune ligne ne correspond aux filtres"]);
+  } else if (selectedAccess().length > 0 && map.getZoom() < stopsMinzoom) {
     messages.push(["zoom", "Zoomez pour afficher les arrêts"]);
   }
   if (!selectionActive && hoverPopup.isOpen() && !selectHintLearned) {

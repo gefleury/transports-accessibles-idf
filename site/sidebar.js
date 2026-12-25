@@ -146,17 +146,14 @@ function applyFilters() {
   }
   setMixedStops(mixedStopIds(ids, access));
   shownLineCount = ids.length;
-  updateStats();
+  updateMapNotice();  // says so when no line is shown
   syncResetButton();
 }
 
-let shownLineCount = 0;
-
-function updateStats() {
-  document.getElementById("stats").textContent = `${shownLineCount} ligne(s) affichée(s)`;
-  updateMapNotice();  // its zoom hint depends on the same state
-}
-map.on("zoomend", updateStats);
+// Lines drawn, for the map notice (none: "Aucune ligne…"); null until the
+// first applyFilters, so the notice doesn't show while the page loads.
+let shownLineCount = null;
+map.on("zoomend", () => updateMapNotice());  // its zoom hint (popup.js, loaded after this file)
 
 // ── Filter panel ─────────────────────────────────────────────────────────────
 // One section per filter: build* creates its widgets once, from the state;

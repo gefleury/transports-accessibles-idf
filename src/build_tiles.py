@@ -21,7 +21,6 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from datetime import date
 from pathlib import Path
 
 LINES_SRC = Path("data/processed/lines.geojson")
@@ -236,10 +235,6 @@ def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
 
     Lines with a null geometry cannot be drawn (tippecanoe skips them too),
     so they are excluded to keep the sidebar consistent with the map.
-
-    `updated_on` is the modification date of the processed file, i.e. the
-    last run of prepare_data.py — which in CI is also the download date of
-    the raw data. The frontend shows it as the data-freshness date.
     """
     with src.open() as f:
         features = json.load(f)["features"]
@@ -257,7 +252,6 @@ def write_lines_json(src: Path, stops_src: Path, out: Path) -> None:
         for feat in features
     ]
     payload = {
-        "updated_on": date.fromtimestamp(src.stat().st_mtime).isoformat(),
         "cities": city_labels,
         "city_bboxes": city_bboxes(stop_features),
         "mixed_stops": mixed_stops(stop_properties),

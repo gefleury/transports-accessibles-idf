@@ -214,9 +214,7 @@ map.on("load", async () => {
   CITY_LABELS = payload.cities;
   CITY_BBOXES = payload.city_bboxes;
   MIXED_STOPS = payload.mixed_stops;
-  document.getElementById("updated").textContent =
-    "Données mises à jour le " +
-    new Date(payload.updated_on).toLocaleDateString("fr-FR");
   buildSidebar();
   applyFilters();
+  document.body.dataset.ready = "";  // loaded: the tests wait for it
 });

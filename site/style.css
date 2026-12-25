@@ -218,20 +218,10 @@ body {
   min-width: 0;
 }
 
-#meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px 4px;  /* top: same as #sidebar's top margin (desktop) */
-  background: #fff;
-  color: #555;
-  font-size: 12px;
-}
-
 #map-wrap {
   flex: 1;
   display: flex;
-  padding: 4px 16px 8px;
+  padding: 12px 16px 8px;  /* top: same as #sidebar's top margin (desktop) */
   background: #fff;
   box-sizing: border-box;
 }
@@ -839,6 +829,7 @@ summary {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  width: fit-content;
   max-width: 500px;
   margin: 0 0 14px;
   padding: 10px 12px;
@@ -848,6 +839,11 @@ summary {
   color: #44576b;
   font-size: 13px;
   line-height: 1.5;
+}
+
+/* Data update date (donnees.html): more room before the next section. */
+.update-note {
+  margin-bottom: 48px;
 }
 
 .info-note svg {
@@ -1130,7 +1126,7 @@ summary {
     overflow-y: auto;
   }
 
-  #meta {
+  #map-wrap {
     padding-top: 10px;
   }
 
@@ -1215,8 +1211,8 @@ summary {
   }
 
   /* Same reasoning for the gap below the banner, kept equal on both
-     sides so the sidebar and the stats line start together. */
-  #meta {
+     sides so the sidebar and the map start together. */
+  #map-wrap {
     padding-top: 10px;
   }
 
