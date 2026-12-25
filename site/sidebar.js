@@ -38,6 +38,10 @@ function syncSidebarOpenToWidth(isMobile) {
   const sidebar = document.getElementById("sidebar");
   if (isMobile) sidebar.removeAttribute("open");
   else sidebar.setAttribute("open", "");
+  // MapLibre ignores the first size change it sees: if this one comes first
+  // (Firefox, coming back to the page), the map would keep the open
+  // sidebar's height.
+  map.resize();
 }
 syncSidebarOpenToWidth(sidebarMobileQuery.matches);
 sidebarMobileQuery.addEventListener("change", e => syncSidebarOpenToWidth(e.matches));
